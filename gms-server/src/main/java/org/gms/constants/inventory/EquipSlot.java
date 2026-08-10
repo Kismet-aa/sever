@@ -21,7 +21,7 @@ public enum EquipSlot {
     WEAPON("Wp", -11),
     WEAPON_2("WpSi", -11),
     LOW_WEAPON("WpSp", -11),
-    RING("Ri", -12, -13, -15, -16),
+    RING("Ri", -12, -13, -15, -16, -52, -53),
     PENDANT("Pe", -17),
     TAMED_MOB("Tm", -18),
     SADDLE("Sd", -19),

@@ -32,4 +32,6 @@ public class Hermit {
     public static final int SHADOW_MESO = 4111004;
     public static final int AVENGER = 4111005;
     public static final int FLASH_JUMP = 4111006;
+    public static final int KAMEHAMEHA = 4111007;
+    public static final int SUPER_SAIYAN = 4111008;
 }

@@ -6,8 +6,7 @@ public class Randomizer {
 
     private final static Random rand = new Random();
 
-    public static int nextInt() {
-        return rand.nextInt();
+    public static int nextInt() {return rand.nextInt();
     }
 
     public static int nextInt(final int arg0) {

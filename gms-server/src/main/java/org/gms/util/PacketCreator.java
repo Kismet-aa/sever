@@ -211,13 +211,18 @@ public class PacketCreator {
         p.writeInt(0);
     }
 
+    // 向后兼容：角色选择界面等默认不含动漫皮肤覆盖
     protected static void addCharLook(final OutPacket p, Character chr, boolean mega) {
+        addCharLook(p, chr, mega, false);
+    }
+
+    protected static void addCharLook(final OutPacket p, Character chr, boolean mega, boolean includeAnimeOverlay) {
         p.writeByte(chr.getGender());
         p.writeByte(chr.getSkinColor().getId()); // skin color
         p.writeInt(chr.getFace()); // face
         p.writeBool(!mega);
         p.writeInt(chr.getHair()); // hair
-        addCharEquips(p, chr);
+        addCharEquips(p, chr, includeAnimeOverlay);
     }
 
     private static void addCharacterInfo(OutPacket p, Character chr) {
@@ -286,13 +291,22 @@ public class PacketCreator {
         }
     }
 
+    // 向后兼容：角色选择等不含动漫覆盖
     private static void addCharEquips(final OutPacket p, Character chr) {
+        addCharEquips(p, chr, false);
+    }
+
+    private static void addCharEquips(final OutPacket p, Character chr, boolean includeAnimeOverlay) {
         Inventory equip = chr.getInventory(InventoryType.EQUIPPED);
         Collection<Item> ii = ItemInformationProvider.getInstance().canWearEquipment(chr, equip.list());
         Map<Short, Integer> myEquip = new LinkedHashMap<>();
         Map<Short, Integer> maskedEquip = new LinkedHashMap<>();
         for (Item item : ii) {
             short pos = (short) (item.getPosition() * -1);  //修复其他角色无法看到现金勋章
+            // 六戒：跳过 -52/-53（及废弃 -152/-153），避免 AvatarLook 解析踩未画槽（md 3 节）
+            if (pos == 52 || pos == 53 || pos == 152 || pos == 153) {
+                continue;
+            }
             if (pos < 100 && myEquip.get(pos) == null) {
                 myEquip.put(pos, item.getItemId());
             } else if (pos > 100 && pos != 111) { // don't ask. o.o
@@ -303,6 +317,14 @@ public class PacketCreator {
                 myEquip.put(pos, item.getItemId());
             } else if (myEquip.get(pos) != null) {
                 maskedEquip.put(pos, item.getItemId());
+            }
+        }
+        // 动漫皮肤覆盖：仅在游戏内（includeAnimeOverlay=true）时写入帽槽
+        // 角色选择界面不含动漫覆盖，避免角色选择界面变动漫角色
+        if (includeAnimeOverlay) {
+            int animeCapOverlay = chr.getAnimeCapOverlay();
+            if (animeCapOverlay != 0) {
+                myEquip.put((short) 1, animeCapOverlay);
             }
         }
         for (Entry<Short, Integer> entry : myEquip.entrySet()) {
@@ -332,9 +354,40 @@ public class PacketCreator {
         return p;
     }
 
+    public static Packet dptReset() {
+        final OutPacket p = OutPacket.create(SendOpcode.DPT_TRACKER);
+        p.writeByte(0);
+        return p;
+    }
+
+    public static Packet dptPlayerUpdate(int charId, String name, int jobId, long totalDamage) {
+        final OutPacket p = OutPacket.create(SendOpcode.DPT_TRACKER);
+        p.writeByte(1);
+        p.writeInt(charId);
+        p.writeInt(jobId);
+        p.writeString(name != null ? name : "");
+        p.writeLong(totalDamage);
+        return p;
+    }
+
+    public static Packet dptSkillUpdate(int skillId, String skillName, long deltaDamage, long totalDamage, long maxDamage, long minDamage, int count) {
+        final OutPacket p = OutPacket.create(SendOpcode.DPT_TRACKER);
+        p.writeByte(2);
+        p.writeInt(skillId);
+        p.writeString(skillName != null ? skillName : "");
+        p.writeLong(deltaDamage);
+        p.writeLong(totalDamage);
+        p.writeLong(maxDamage);
+        p.writeLong(minDamage);
+        p.writeInt(count);
+        return p;
+    }
+
     private static void addCharEntry(OutPacket p, Character chr, boolean viewall) {
         addCharStats(p, chr);
-        addCharLook(p, chr, false);
+        // 角色选择/查看全部角色时含动漫皮肤覆盖（DB 驱动：从 char_appearance 读取后写入帽槽），
+        // 使选人界面按各角色实际保存的动漫皮肤显示，不再依赖客户端本地缓存。
+        addCharLook(p, chr, false, true);
         if (!viewall) {
             p.writeByte(0);
         }
@@ -537,11 +590,9 @@ public class PacketCreator {
         }
         p.writeShort(skillsSize);
         for (Entry<Skill, SkillEntry> skill : skills.entrySet()) {
-            if (GameConstants.isHiddenSkills(skill.getKey().getId())) {
-                continue;
-            }
+            if (GameConstants.isHiddenSkills(skill.getKey().getId())) continue;
             p.writeInt(skill.getKey().getId());
-            p.writeInt(skill.getValue().skillLevel);
+            p.writeInt(chr.getSkillLevel(skill.getKey()));   // ← 改为调用动态方法
             addExpirationTime(p, skill.getValue().expiration);
             if (skill.getKey().isFourthJob()) {
                 p.writeInt(skill.getValue().masterLevel);
@@ -553,6 +604,166 @@ public class PacketCreator {
             int timeLeft = (int) (cooling.length + cooling.startTime - System.currentTimeMillis());
             p.writeShort(timeLeft / 1000);
         }
+    }
+    /**
+     * 发送套装技能加成信息给客户端插件
+     * @param skillBonuses Map<技能ID, 加成等级>
+     * @return 封包
+     */
+    public static Packet sendSetSkillBonus(Map<Integer, Integer> skillBonuses) {
+        OutPacket p = OutPacket.create(SendOpcode.SET_SKILL_BONUS);
+        p.writeShort(skillBonuses.size());          // 技能数量
+        for (Map.Entry<Integer, Integer> entry : skillBonuses.entrySet()) {
+            p.writeInt(entry.getKey());             // 技能ID
+            p.writeShort(entry.getValue());         // 加成等级（例如2）
+        }
+        return p;
+    }
+
+    /**
+     * 套装最终伤害加成 + 伤害皮肤（0x175）。
+     * 最终伤害已在服务端攻击结算时应用；此包仅用于客户端渲染（用指定皮肤显示伤害数字）。
+     * @param finalDamagePercent 套装提供的最终伤害%（例如5表示+5%）
+     * @param skinId 套装指定的伤害皮肤id；0 表示不覆盖（用玩家已拥有的皮肤）
+     */
+    public static Packet setItemFinalDamageBonus(int finalDamagePercent, int skinId) {
+        OutPacket p = OutPacket.create(SendOpcode.SET_ITEM_FINAL_DAMAGE_BONUS);
+        p.writeShort(finalDamagePercent);
+        p.writeInt(skinId);
+        return p;
+    }
+
+    /**
+     * 其他玩家装备完整增强属性（0x3716 USERINFOEX_RESULT）。
+     * 格式与客户端 CUIUserInfoDetail 的 GW_ItemEquip 结构一致：
+     *   type=1, charID, itemID, anvilItemID, STR, DEX, INT, LUK, MaxHP, MaxMP,
+     *   PAD, MAD, PDD, MDD, ACC, EVA, Craft, Speed, Jump, RUC
+     * 若 equip 为 null（找不到或被查看者关闭查看），属性全部按 0 下发，客户端只显示基础属性。
+     */
+    public static Packet userInfoExResult(int charID, int itemID, Equip equip) {
+        OutPacket p = OutPacket.create(SendOpcode.USERINFOEX_RESULT);
+        p.writeByte(1);                       // type=1（响应单件装备属性）
+        p.writeInt(charID);
+        p.writeInt(itemID);
+        if (equip == null) {
+            p.writeInt(0);                    // anvilItemID
+            p.writeShort(0);                  // STR
+            p.writeShort(0);                  // DEX
+            p.writeShort(0);                  // INT
+            p.writeShort(0);                  // LUK
+            p.writeShort(0);                  // MaxHP
+            p.writeShort(0);                  // MaxMP
+            p.writeShort(0);                  // PAD
+            p.writeShort(0);                  // MAD
+            p.writeShort(0);                  // PDD
+            p.writeShort(0);                  // MDD
+            p.writeShort(0);                  // ACC
+            p.writeShort(0);                  // EVA
+            p.writeShort(0);                  // Craft
+            p.writeShort(0);                  // Speed
+            p.writeShort(0);                  // Jump
+            p.writeByte(0);                   // RUC
+        } else {
+            p.writeInt(0);                    // anvilItemID（gms 服务端无该字段，暂填 0）
+            p.writeShort(equip.getStr());
+            p.writeShort(equip.getDex());
+            p.writeShort(equip.getInt());
+            p.writeShort(equip.getLuk());
+            p.writeShort(equip.getHp());
+            p.writeShort(equip.getMp());
+            p.writeShort(equip.getWatk());
+            p.writeShort(equip.getMatk());
+            p.writeShort(equip.getWdef());
+            p.writeShort(equip.getMdef());
+            p.writeShort(equip.getAcc());
+            p.writeShort(equip.getAvoid());
+            p.writeShort(equip.getHands());
+            p.writeShort(equip.getSpeed());
+            p.writeShort(equip.getJump());
+            p.writeByte(equip.getUpgradeSlots());
+        }
+        return p;
+    }
+
+    /**
+     * 其他玩家装备批量属性（0x3716 type=2 USERINFOEX_RESULT）。
+     * 在 charInfo(0x3D) 之后立即发送，客户端一次收到角色基础信息 + 所有装备属性。
+     * 格式：type=2, charID, count, for each:(itemID, 15shorts, RUC)
+     */
+    public static Packet equipBatchResult(Character target) {
+        OutPacket p = OutPacket.create(SendOpcode.USERINFOEX_RESULT);
+        p.writeByte(2);  // type=2 (batch)
+
+        Collection<Item> equips = target.getInventory(InventoryType.EQUIPPED).list();
+        // 先收集有效装备
+        List<Item> valid = new ArrayList<>();
+        for (Item it : equips) {
+            if (it != null && it.getItemId() > 0)
+                valid.add(it);
+        }
+
+        p.writeInt(target.getId());
+        p.writeByte(valid.size());
+
+        boolean allow = target.isAllowViewEquip();
+        for (Item it : valid) {
+            Equip eq = (Equip) it;
+            p.writeInt(eq.getItemId());
+            if (allow) {
+                p.writeShort(eq.getStr());
+                p.writeShort(eq.getDex());
+                p.writeShort(eq.getInt());
+                p.writeShort(eq.getLuk());
+                p.writeShort(eq.getHp());
+                p.writeShort(eq.getMp());
+                p.writeShort(eq.getWatk());
+                p.writeShort(eq.getMatk());
+                p.writeShort(eq.getWdef());
+                p.writeShort(eq.getMdef());
+                p.writeShort(eq.getAcc());
+                p.writeShort(eq.getAvoid());
+                p.writeShort(eq.getHands());
+                p.writeShort(eq.getSpeed());
+                p.writeShort(eq.getJump());
+            } else {
+                for (int i = 0; i < 15; i++) p.writeShort(0);
+            }
+            p.writeByte(allow ? eq.getUpgradeSlots() : 0);
+        }
+        return p;
+    }
+
+    /**
+     * 套装技能加成（0x176）。按套装 setId 下发「技能加成文本」，
+     * 客户端在套装面板读取 incSkillLevel 为空时替换为该文本显示。
+     * @param setSkillText Map<setId, 技能加成文本>
+     */
+    public static Packet setItemSkillBonus(Map<Integer, String> setSkillText) {
+        OutPacket p = OutPacket.create(SendOpcode.SET_ITEM_SKILL_BONUS);
+        p.writeByte(0);                                      // mode 0: 全量覆盖（push）
+        p.writeShort(setSkillText.size());                   // 套装数量
+        for (Map.Entry<Integer, String> setEntry : setSkillText.entrySet()) {
+            p.writeInt(setEntry.getKey());                   // setId
+            p.writeByte(1);                                  // push 仅含启用套装 -> enabled=1
+            p.writeString(setEntry.getValue());              // 技能加成文本
+        }
+        return p;
+    }
+
+    /**
+     * 套装技能加成（0x176，mode=1 单条更新，pull 响应用）。
+     * 客户端收到后仅更新该 setId 的 enabled 标记与技能文本。
+     * @param setId    请求的套装 id
+     * @param enabled  该套装是否启用（false 表示禁用 -> 客户端不绘制）
+     * @param text     技能加成文本（禁用时传空串）
+     */
+    public static Packet setItemSkillBonusSingle(int setId, boolean enabled, String text) {
+        OutPacket p = OutPacket.create(SendOpcode.SET_ITEM_SKILL_BONUS);
+        p.writeByte(1);                                      // mode 1: 单条更新（pull）
+        p.writeInt(setId);
+        p.writeByte(enabled ? 1 : 0);
+        p.writeString(text == null ? "" : text);
+        return p;
     }
 
     private static void addMonsterBookInfo(OutPacket p, Character chr) {
@@ -1957,7 +2168,7 @@ public class PacketCreator {
 			p.writeShort(412);
                 }*/
 
-        addCharLook(p, chr, false);
+        addCharLook(p, chr, false, true);  // 游戏内生成含动漫皮肤覆盖
         p.writeInt(chr.getInventory(InventoryType.CASH).countById(ItemId.HEART_SHAPED_CHOCOLATE));
         p.writeInt(chr.getItemEffect());
         p.writeInt(ItemConstants.getInventoryType(chr.getChair()) == InventoryType.SETUP ? chr.getChair() : 0);
@@ -2586,7 +2797,7 @@ public class PacketCreator {
         OutPacket p = OutPacket.create(SendOpcode.UPDATE_CHAR_LOOK);
         p.writeInt(chr.getId());
         p.writeByte(1);
-        addCharLook(p, chr, false);
+        addCharLook(p, chr, false, true);  // 游戏内广播含动漫皮肤覆盖
         addRingLook(p, chr, true);
         addRingLook(p, chr, false);
         addMarriageRingLook(target, p, chr);
@@ -5778,6 +5989,40 @@ public class PacketCreator {
         return p;
     }
 
+    public static Packet hyperSkillPoints(int points, Character player) {
+        OutPacket p = OutPacket.create(SendOpcode.HYPER_SKILL);
+        p.writeByte(1);
+        p.writeInt(points);
+        if (player != null) {
+            int hyperSkillCount = 0;
+            for (int skillId : new int[]{
+                    org.gms.constants.skills.Beginner.SUPER_SAIYAN,
+                    org.gms.constants.skills.Noblesse.SUPER_SAIYAN,
+                    org.gms.constants.skills.Hermit.KAMEHAMEHA
+            }) {
+                if (org.gms.service.HyperSkillService.isHyperSkill(skillId)) {
+                    hyperSkillCount++;
+                }
+            }
+            p.writeByte(hyperSkillCount);
+            for (int skillId : new int[]{
+                    org.gms.constants.skills.Beginner.SUPER_SAIYAN,
+                    org.gms.constants.skills.Noblesse.SUPER_SAIYAN,
+                    org.gms.constants.skills.Hermit.KAMEHAMEHA
+            }) {
+                if (org.gms.service.HyperSkillService.isHyperSkill(skillId)) {
+                    org.gms.client.Skill skill = org.gms.client.SkillFactory.getSkill(skillId);
+                    p.writeInt(skillId);
+                    p.writeByte(player.getSkillLevel(skill));
+                    p.writeByte(player.getMasterLevel(skill));
+                }
+            }
+        } else {
+            p.writeByte(0);
+        }
+        return p;
+    }
+
     public static Packet showOXQuiz(int questionSet, int questionId, boolean askQuestion) {
         OutPacket p = OutPacket.create(SendOpcode.OX_QUIZ);
         p.writeByte(askQuestion ? 1 : 0);
@@ -7514,6 +7759,91 @@ public class PacketCreator {
         OutPacket p = OutPacket.create(SendOpcode.UPDATE_HPMPAALERT);
         p.writeByte(hp);
         p.writeByte(mp);
+        return p;
+    }
+
+    /**
+     * Daily Check-In snapshot packet — must match the client's HandleSnapshot:
+     *   byte respType (=1) | byte currentDay | int claimedMask | byte justClaimed | byte count
+     *   → count × int iconId | count × string tooltip
+     * <p>
+     * The client dispatches on respType: kResp_Snapshot=1 calls HandleSnapshot, anything else is ignored.
+     *
+     * @param day         highest unlocked day (1..28), or last claimed day during cooldown
+     * @param claimed     bitmask of already claimed days (bit 0 = day 1, etc.)
+     * @param justClaimed the day just claimed in this request (0 if not claiming)
+     */
+    public static Packet dailyCheckinSnapshot(int day, int claimed, int justClaimed) {
+        OutPacket p = OutPacket.create(SendOpcode.DAILY_CHECKIN);
+        p.writeByte(1); // kResp_Snapshot — must be first byte after opcode
+        p.writeByte(day);
+        p.writeInt(claimed);
+        p.writeByte(justClaimed);
+        int count = DailyCheckinRewards.CYCLE_DAYS;
+        p.writeByte(count);
+        for (int d = 1; d <= count; d++) {
+            p.writeInt(DailyCheckinRewards.iconItemId(d));
+        }
+        for (int d = 1; d <= count; d++) {
+            p.writeString(DailyCheckinRewards.tooltip(d));
+        }
+        return p;
+    }
+
+    /**
+     * 服务端下架签到时广播给所有在线玩家：客户端收到后把 ready 置 false 并隐藏签到按钮。
+     * respType = 2 (kResp_Close)，包体无后续字段。
+     */
+    public static Packet dailyCheckinClose() {
+        OutPacket p = OutPacket.create(SendOpcode.DAILY_CHECKIN);
+        p.writeByte(2); // kResp_Close — server tells the client to hide the check-in button
+        return p;
+    }
+
+    // ===== Damage Skin packets =====
+
+    public static Packet damageSkinCatalog() {
+        OutPacket p = OutPacket.create(SendOpcode.DAMAGE_SKIN_CATALOG);
+        Map<Integer, Long> catalog = DamageSkinCatalog.getCatalog();
+        p.writeShort(catalog.size());
+        for (Map.Entry<Integer, Long> e : catalog.entrySet()) {
+            p.writeInt(e.getKey());
+            p.writeLong(e.getValue());
+        }
+        return p;
+    }
+
+    public static Packet damageSkinInventory(Character player) {
+        OutPacket p = OutPacket.create(SendOpcode.DAMAGE_SKIN_INVENTORY);
+        p.writeInt(player.getDamageSkinActive());
+        List<Integer> owned = player.getOwnedDamageSkins();
+        p.writeShort(owned.size());
+        for (int id : owned) {
+            p.writeInt(id);
+        }
+        return p;
+    }
+
+    public static Packet damageSkinResult(int op, boolean ok, int skinId, int mesos) {
+        OutPacket p = OutPacket.create(SendOpcode.DAMAGE_SKIN_RESULT);
+        p.writeByte(op);
+        p.writeByte(ok ? 1 : 0);
+        p.writeInt(skinId);
+        p.writeInt(mesos);
+        return p;
+    }
+
+    public static Packet damageSkinBroadcast(int charId, int skinId) {
+        OutPacket p = OutPacket.create(SendOpcode.DAMAGE_SKIN_BROADCAST);
+        p.writeInt(charId);
+        p.writeInt(skinId);
+        return p;
+    }
+
+    // 下发"是否允许他人查看装备属性"状态：1=允许, 0=禁止（客户端初始化勾选框）
+    public static Packet equipViewState(boolean allow) {
+        OutPacket p = OutPacket.create(SendOpcode.EQUIP_VIEW_STATE);
+        p.writeByte(allow ? 1 : 0);
         return p;
     }
 

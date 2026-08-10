@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<imgdir name="SetItemInfo.img">
+  <imgdir name="1">
+    <string name="setItemName" value="Blizzard Hero Set"/>
+    <short name="completeCount" value="5"/>
+    <imgdir name="ItemID">
+      <int name="0" value="1040006"/>
+      <int name="1" value="1060006"/>
+      <int name="2" value="1072005"/>
+      <int name="3" value="1002008"/>
+      <int name="4" value="1472061"/>
+    </imgdir>
+    <imgdir name="Effect">
+      <imgdir name="2">
+        <short name="incLUK" value="100"/>
+        <short name="incPAD" value="20"/>
+      </imgdir>
+      <imgdir name="4">
+        <short name="incLUK" value="150"/>
+        <short name="incPAD" value="20"/>
+      </imgdir>
+      <imgdir name="5">
+        <short name="incLUK" value="200"/>
+        <short name="incPAD" value="30"/>
+        <short name="incDamage" value="5"/>
+        <imgdir name="Skill">
+          <imgdir name="0">
+            <int name="id" value="1000001"/>
+            <short name="level" value="2"/>
+          </imgdir>
+        </imgdir>
+      </imgdir>
+    </imgdir>
+  </imgdir>
+</imgdir>

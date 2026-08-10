@@ -42,4 +42,6 @@ public class Beginner {
     public static final int YETI_MOUNT2 = 1018;
     public static final int WITCH_BROOMSTICK = 1019;
     public static final int BALROG_MOUNT = 1031;
+    public static final int SUPER_SAIYAN = 1100;
+    public static final int KAMEHAMEHA = 1101;
 }

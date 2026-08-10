@@ -179,6 +179,7 @@ public final class TakeDamageHandler extends AbstractPacketHandler {
                                 bouncedamage = attacker.getMaxHp() / 5;
                             }
                             map.damageMonster(chr, attacker, bouncedamage);
+                            chr.dptOnDamage(Character.DAMAGE_RANK_DOT_SKILL_ID, bouncedamage);
                             map.broadcastMessage(chr, PacketCreator.damageMonster(oid, bouncedamage), true);
                             chr.sendPacket(PacketCreator.showOwnBuffEffect(id, 5));
                             map.broadcastMessage(chr, PacketCreator.showBuffEffect(chr.getId(), id, 5), false);

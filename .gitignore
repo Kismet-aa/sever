@@ -25,5 +25,23 @@
 database/docker-db-data
 database/docker-pg-db-data
 
+# IDE / editor local state (Visual Studio / VSCode caches)
+.vs/
+.vscode/
+*.user
+*.suo
+*.sdf
+*.VC.db
+*.VC.opendb
+
+# Compiled / packaged artifacts
+*.class
+*.jar
+*.war
+*.tar.gz
+*.zip
+*.map
+*.log
+
 # macOS files
 .DS_Store

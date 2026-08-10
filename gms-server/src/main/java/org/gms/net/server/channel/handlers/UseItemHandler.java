@@ -29,9 +29,11 @@ import org.gms.client.inventory.Item;
 import org.gms.client.inventory.manipulator.InventoryManipulator;
 import org.gms.config.GameConfig;
 import org.gms.constants.id.ItemId;
+import org.gms.constants.id.NpcId;
 import org.gms.constants.inventory.ItemConstants;
 import org.gms.net.AbstractPacketHandler;
 import org.gms.net.packet.InPacket;
+import org.gms.scripting.npc.NPCScriptManager;
 import org.gms.server.ItemInformationProvider;
 import org.gms.server.StatEffect;
 import org.gms.util.I18nUtil;
@@ -63,11 +65,14 @@ public final class UseItemHandler extends AbstractPacketHandler {
                 chr.dispelDebuff(Disease.DARKNESS);
                 remove(c, slot);
                 return;
-            } else if (itemId == ItemId.TONIC) {
+            } else if (itemId == 2022552) {
+                NPCScriptManager.getInstance().start(c, NpcId.BEI_DOU_NPC_BASE, null);
+                return;//快捷打开拍卖行箱子
+            }else if (itemId == ItemId.TONIC) {
                 chr.dispelDebuff(Disease.WEAKEN);
                 chr.dispelDebuff(Disease.SLOW);
                 remove(c, slot);
-                return;
+                return;//当玩家使用活力药剂时：自动清除虚弱、减速两种 debuff，然后消耗掉这瓶药，结束流程。
             } else if (itemId == ItemId.HOLY_WATER) {
                 chr.dispelDebuff(Disease.SEAL);
                 chr.dispelDebuff(Disease.CURSE);

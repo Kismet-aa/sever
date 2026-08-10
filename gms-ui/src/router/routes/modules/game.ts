@@ -93,6 +93,26 @@ const GAME: AppRouteRecordRaw = {
       },
     },
     {
+      path: 'dailyCheckin',
+      name: 'dailyCheckin',
+      component: () => import('@/views/game/dailyCheckin/index.vue'),
+      meta: {
+        locale: 'menu.game.dailyCheckin',
+        requiresAuth: true,
+        roles: ['admin'],
+      },
+    },
+    {
+      path: 'setItem',
+      name: 'setItem',
+      component: () => import('@/views/game/setItem/index.vue'),
+      meta: {
+        locale: 'menu.game.setItem',
+        requiresAuth: true,
+        roles: ['admin'],
+      },
+    },
+    {
       path: 'file',
       name: 'file',
       component: () => import('@/views/game/file/index.vue'),

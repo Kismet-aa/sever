@@ -1,0 +1,15 @@
+# Server sources are UTF-8. Normalize text files to LF on commit to avoid
+# CRLF noise in diffs across machines. Binary assets stay untouched.
+* text=auto eol=lf
+
+*.jar binary
+*.war binary
+*.gz binary
+*.zip binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary

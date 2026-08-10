@@ -42,6 +42,8 @@ public final class CharInfoRequestHandler extends AbstractPacketHandler {
                     player.exportExcludedItems(c);
                 }
                 c.sendPacket(PacketCreator.charInfo(player));
+                // 紧接着下发批量装备属性（0x3716 type=2），客户端一次拿齐全部数据
+                c.sendPacket(PacketCreator.equipBatchResult(player));
             }
         }
     }

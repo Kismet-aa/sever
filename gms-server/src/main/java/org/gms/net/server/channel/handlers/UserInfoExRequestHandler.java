@@ -1,0 +1,60 @@
+package org.gms.net.server.channel.handlers;
+
+import org.gms.client.Character;
+import org.gms.client.Client;
+import org.gms.client.inventory.Equip;
+import org.gms.client.inventory.Item;
+import org.gms.client.inventory.InventoryType;
+import org.gms.net.AbstractPacketHandler;
+import org.gms.net.packet.InPacket;
+import org.gms.util.PacketCreator;
+
+/**
+ * RecvOpcode.USERINFOEX_REQUEST = 0x3716.
+ * 客户端在查看其他玩家的角色信息面板（CUIUserInfoDetail）并悬停某件装备时，
+ * 发送 (type=1, charID, itemID) 请求该装备的完整增强属性（scrolls/potential 等，WZ 基础属性之外的真实数值）。
+ * 服务端回应 SendOpcode.USERINFOEX_RESULT = 0x3716：
+ *   - 被查看玩家 allowViewEquip=true：回该装备真实增强属性（供客户端 tooltip 完整显示）
+ *   - 被查看玩家 allowViewEquip=false：回全 0 属性（客户端只能看到带了什么装备，看不到具体属性，与原生一致）
+ * 仅支持同 channel 在线玩家。
+ */
+public final class UserInfoExRequestHandler extends AbstractPacketHandler {
+
+    @Override
+    public void handlePacket(InPacket p, Client c) {
+        Character chr = c.getPlayer();
+        if (chr == null) {
+            return;
+        }
+        int type = p.readByte();
+        if (type != 1) {
+            return;
+        }
+        int charID = p.readInt();
+        int itemID = p.readInt();
+        if (itemID <= 0) {
+            return;
+        }
+
+        Character target = c.getChannelServer().getPlayerStorage().getCharacterById(charID);
+        if (target == null) {
+            return;
+        }
+
+        // 默认允许。关闭时只回全 0 属性（隐藏 scrolls/potential），不隐藏装备本身
+        if (!target.isAllowViewEquip()) {
+            c.sendPacket(PacketCreator.userInfoExResult(charID, itemID, null));
+            return;
+        }
+
+        // 从被查看玩家装备栏找该 itemID 对应的装备（含戒5/戒6）
+        Equip found = null;
+        for (Item it : target.getInventory(InventoryType.EQUIPPED).list()) {
+            if (it != null && it.getItemId() == itemID) {
+                found = (Equip) it;
+                break;
+            }
+        }
+        c.sendPacket(PacketCreator.userInfoExResult(charID, itemID, found));
+    }
+}

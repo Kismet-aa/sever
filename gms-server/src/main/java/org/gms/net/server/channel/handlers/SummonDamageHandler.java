@@ -104,6 +104,7 @@ public final class SummonDamageHandler extends AbstractDealDamageHandler {
 
         boolean magic = summonEffect.getWatk() == 0;
         int maxDmg = calcMaxDamage(summonEffect, player, magic);    // thanks Darter (YungMoozi) for reporting unchecked max dmg
+        long dptAttackDamage = 0L;
         for (SummonAttackEntry attackEntry : allDamage) {
             int damage = attackEntry.getDamage();
             Monster target = player.getMap().getMonsterByOid(attackEntry.getMonsterOid());
@@ -122,8 +123,11 @@ public final class SummonDamageHandler extends AbstractDealDamageHandler {
                     }
                 }
                 player.getMap().damageMonster(player, target, damage);
+                dptAttackDamage += damage;
             }
         }
+
+        player.dptOnDamage(summon.getSkill(), dptAttackDamage);
 
         if (summon.getSkill() == Outlaw.GAVIOTA) {  // thanks Periwinks for noticing Gaviota not cancelling after grenade toss
             player.cancelEffect(summonEffect, false, -1);

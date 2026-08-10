@@ -551,6 +551,56 @@ public class InventoryManipulator {
             );
             return;
         }
+
+        // 双击/拖拽穿戴戒指的槽位分配：
+        // - 双击：客户端已用 get_bodypart_from_item 找到第一个空槽再发包（六戒 hook 列表 {12,13,15,16,52,53}，
+        //   经典槽优先，与服务端一致）；全满时客户端本地拒绝、不发包。故双击发的 dst 必是空槽 → 服务端直接尊重。
+        // - 拖拽：dst 是用户指定槽 → 必须尊重（空则穿、被占则替换），绝不能按"优先空槽"重排。
+        // - 现金戒特例：客户端 hook 把 111 类统一映射普通槽，双击现金戒发的是普通槽（-12 系列），
+        //   而现金戒只能穿现金槽，故双击（dst 非现金槽）需重排到现金空槽；拖拽到现金槽则尊重。
+        // 现金戒的独立扩展槽应为 -152/-153（= -52/-53 的 cash 版，EquipSlot.RING 原生设计），
+        // 但客户端原生不支持 -152/-153（GetItem 闸门 a4>=-151 拦截 + Cash 数组 -152 越界到宠物区 0x42B），
+        // 需客户端做"现金版六戒"后才能启用，故暂只给 4 经典现金槽。
+        if (source.getItemId() / 10000 == 111) {
+            if (ii.isCash(source.getItemId())) {
+                // 现金戒：dst 是现金槽 → 尊重（拖拽）；否则（双击发的普通槽）→ 找现金空槽
+                boolean dstIsCashSlot = dst == -112 || dst == -113 || dst == -115 || dst == -116;
+                if (!dstIsCashSlot) {
+                    boolean hasFreeRingSlot = false;
+                    for (short s : new short[]{-112, -113, -115, -116}) {
+                        if (eqpdInv.getItem(s) == null) {
+                            dst = s;
+                            hasFreeRingSlot = true;
+                            break;
+                        }
+                    }
+                    if (!hasFreeRingSlot) {
+                        chr.dropMessage(1, I18nUtil.getMessage("InventoryManipulator.equip.ringLimit.message"));
+                        c.sendPacket(PacketCreator.enableActions());
+                        return;
+                    }
+                }
+            } else {
+                // 普通戒：尊重客户端/用户指定槽（双击空槽、拖拽指定槽）；仅当 dst 不是普通戒有效槽时兜底找空槽
+                boolean validDst = dst == -12 || dst == -13 || dst == -15 || dst == -16 || dst == -52 || dst == -53;
+                if (!validDst) {
+                    boolean hasFreeRingSlot = false;
+                    for (short s : new short[]{-12, -13, -15, -16, -52, -53}) {
+                        if (eqpdInv.getItem(s) == null) {
+                            dst = s;
+                            hasFreeRingSlot = true;
+                            break;
+                        }
+                    }
+                    if (!hasFreeRingSlot) {
+                        chr.dropMessage(1, I18nUtil.getMessage("InventoryManipulator.equip.ringLimit.message"));
+                        c.sendPacket(PacketCreator.enableActions());
+                        return;
+                    }
+                }
+            }
+        }
+
         if (source == null || !ii.canWearEquipment(chr, source, dst)) {
             c.sendPacket(PacketCreator.enableActions());
             return;
@@ -707,6 +757,54 @@ public class InventoryManipulator {
         }
         c.sendPacket(PacketCreator.modifyInventory(true, Collections.singletonList(new ModifyInventory(2, source, src))));
         chr.equipChanged();
+    }
+
+    /**
+     * 把点装戒从废弃 -152/-153 迁到经典 cash -112…/-116（md 2b 节）。
+     * 不要再 migrate -52/-53 —— 那是正式扩展戒位（客户端走 DLL 影子）。
+     * 登录（getCharInfo 前）调用，避免 -152/-153 落库进图闪退。
+     */
+    public static void migrateCashRingsOffExtendedSlots(Character chr) {
+        if (chr == null) {
+            return;
+        }
+        Inventory eqpd = chr.getInventory(InventoryType.EQUIPPED);
+        Inventory eqpBag = chr.getInventory(InventoryType.EQUIP);
+        final short[] classicCash = {-112, -113, -115, -116};
+        final short[] badSlots = {-152, -153}; // 仅废弃 cash 扩展别名
+        for (short bad : badSlots) {
+            Item it = eqpd.getItem(bad);
+            if (it == null) {
+                continue;
+            }
+            short dest = 0;
+            for (short s : classicCash) {
+                if (eqpd.getItem(s) == null) {
+                    dest = s;
+                    break;
+                }
+            }
+            // 经典 cash 满时，可落到空 -52/-53（非点装位）；否则进背包
+            if (dest == 0 && eqpd.getItem((short) -52) == null) {
+                dest = -52;
+            } else if (dest == 0 && eqpd.getItem((short) -53) == null) {
+                dest = -53;
+            }
+            eqpd.removeSlot(bad);
+            if (dest != 0) {
+                it.setPosition(dest);
+                eqpd.addItemFromDB(it);
+            } else {
+                short bag = eqpBag.getNextFreeSlot();
+                if (bag > 0) {
+                    it.setPosition(bag);
+                    eqpBag.addItemFromDB(it);
+                } else {
+                    it.setPosition(bad);
+                    eqpd.addItemFromDB(it);
+                }
+            }
+        }
     }
 
     private static boolean isDisappearingItemDrop(Item it) {

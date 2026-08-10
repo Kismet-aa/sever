@@ -1491,6 +1491,7 @@ public class Client extends ChannelInboundHandlerAdapter {
     }
 
     public void changeChannel(int channel) {
+        this.loggedIn = false;
         Server server = Server.getInstance();
         if (player.isBanned()) {
             disconnect(false, false);

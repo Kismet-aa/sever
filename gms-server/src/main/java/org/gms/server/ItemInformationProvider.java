@@ -190,6 +190,34 @@ public class ItemInformationProvider {
         return itemPairs;
     }
 
+    /**
+     * 返回物品的小类（部位）名称：装备返回 Eqp 子目录（Weapon/Cap/...），
+     * 其他返回大类（Consume/Etc/Cash/Ins/Pet），未知返回 "Unknown"。
+     */
+    public String getItemSubCategory(int itemId) {
+        int type = itemId / 1000000;
+        if (type == 1) {
+            try {
+                Data eqp = stringData.getData("Eqp.img").getChildByPath("Eqp");
+                for (Data eqpType : eqp.getChildren()) {
+                    for (Data itemFolder : eqpType.getChildren()) {
+                        if (Integer.parseInt(itemFolder.getName()) == itemId) {
+                            return eqpType.getName();
+                        }
+                    }
+                }
+            } catch (Exception ignore) {
+                // 忽略，返回默认
+            }
+            return "Equip";
+        }
+        if (type == 2) return "Consume";
+        if (type == 3) return "Install";
+        if (type == 4) return "Etc";
+        if (type == 5) return "Cash";
+        return "Unknown";
+    }
+
     public List<Pair<Integer, String>> getAllEtcItems() {
         if (!itemNameCache.isEmpty()) {
             return itemNameCache;

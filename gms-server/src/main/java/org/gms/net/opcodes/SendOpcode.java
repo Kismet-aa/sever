@@ -249,6 +249,7 @@ public enum SendOpcode implements Opcode {
     SPAWN_GUIDE(0xDF), // 生成引导者
     TALK_GUIDE(0xE0), // 引导者对话
     SHOW_COMBO(0xE1), // 显示连击
+    SET_SKILL_BONUS(0x179),//套装技能加成数值（skillId->加成等级），客户端技能窗显示 原技能(+x)
     COOLDOWN(0xEA), // 冷却时间
     SPAWN_MONSTER(0xEC), // 生成怪物
     KILL_MONSTER(0xED), // 击杀怪物
@@ -357,7 +358,22 @@ public enum SendOpcode implements Opcode {
     VEGA_SCROLL(0x166), // VEGA卷轴
 
     UPDATE_HPMPAALERT(0x1000), // 更新HP/MP/EXP警报
+    SET_EFFECT_INFO(0x1002), // 自定义：发送结构化套装数据
+    DPT_TRACKER(0x3714), // DamageRank 伤害统计追踪器
+    WORLD_MAP_PLAYERS(0x178),//世界地图玩家列表
+    DAILY_CHECKIN(0x17C), // 每日签到
+    DAMAGE_SKIN_CATALOG(0x170), // 伤害皮肤目录
+    DAMAGE_SKIN_INVENTORY(0x171), // 伤害皮肤背包
+    DAMAGE_SKIN_RESULT(0x172), // 伤害皮肤操作结果
+    DAMAGE_SKIN_BROADCAST(0x173), // 伤害皮肤广播
+    BEAUTY_RESULT(0x174), // 美容沙龙结果
+    SET_ITEM_FINAL_DAMAGE_BONUS(0x175), // 套装最终伤害%+伤害皮肤（客户端渲染用）
+    SET_ITEM_SKILL_BONUS(0x176), // 套装技能加成（客户端技能窗展示用）
+    HYPER_SKILL(0x3715), // 超级技能
+    USERINFOEX_RESULT(0x3716), // 其他玩家装备完整属性（含戒5/戒6，供客户端查看界面显示）
+    EQUIP_VIEW_STATE(0x3718), // 登录/切换开关时下发"是否允许他人查看装备属性"状态（客户端初始化勾选框）
     ;
+
     private int code = -2;
 
     SendOpcode(int code) {

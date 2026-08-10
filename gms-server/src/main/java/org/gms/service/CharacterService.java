@@ -27,6 +27,7 @@ import org.gms.server.life.MobSkill;
 import org.gms.server.life.MobSkillFactory;
 import org.gms.server.life.MobSkillType;
 import org.gms.server.maps.*;
+import org.gms.server.beauty.BeautyPackets;
 import org.gms.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -348,6 +349,10 @@ public class CharacterService {
             }
         }
         chr.setLoggedIn(true);
+
+        // 登录即把已保存的动漫皮肤覆盖推给客户端（DB 驱动，来源 char_appearance.anime_cap_overlay）。
+        // 客户端据此应用，无需本地缓存文件、也无需打开美容院，修复“重启服务器后动漫皮肤失效”。
+        client.sendPacket(BeautyPackets.animeOverlayOnLogin(chr.getAnimeCapOverlay()));
 
         List<QuestStatus> questStatusList = questService.getQuestStatusByCharacter(cid);
         questStatusList.forEach(questStatus -> chr.getQuests().put(questStatus.getQuestID(), questStatus));

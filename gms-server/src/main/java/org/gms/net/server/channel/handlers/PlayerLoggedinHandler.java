@@ -55,7 +55,9 @@ import org.gms.net.server.guild.GuildPackets;
 import org.gms.net.server.world.PartyCharacter;
 import org.gms.net.server.world.PartyOperation;
 import org.gms.net.server.world.World;
+import org.gms.server.DailyCheckinRewards;
 import org.gms.service.HpMpAlertService;
+import org.gms.service.HyperSkillService;
 import org.gms.util.I18nUtil;
 import org.gms.util.packets.WeddingPackets;
 import org.slf4j.Logger;
@@ -248,6 +250,8 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
                 player.silentApplyDiseases(diseases);
             }
 
+            // 六戒：登录 getCharInfo 前把废弃 -152/-153 点装戒迁到经典 cash 槽（防进图闪退，md 2b 节）
+            org.gms.client.inventory.manipulator.InventoryManipulator.migrateCashRingsOffExtendedSlots(player);
             c.sendPacket(PacketCreator.getCharInfo(player));    //这里发送登录成功封包
             if (player.isHidden()) {
                 if (!GameConfig.getServerBoolean("use_auto_hide_gm")) {
@@ -271,6 +275,9 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
 
             player.getMap().addPlayer(player);
             player.visitMap(player.getMap());
+            player.refreshSetBonus();   // 登录后统一刷新套装加成（最终伤害/技能/展示封包）
+            // 下发装备查看开关初始状态（客户端据此初始化勾选框，避免重开后回退默认开启）
+            c.sendPacket(PacketCreator.equipViewState(player.isAllowViewEquip()));
 
             BuddyList bl = player.getBuddylist();
             int[] buddyIds = bl.getBuddyIds();
@@ -472,6 +479,25 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
 
             if (newcomer) {
                 player.setLoginTime(System.currentTimeMillis());
+
+                // 每日签到：首次登录时如有可领取奖励，自动弹出签到面板
+                // 放在 newcomer 块内确保切换频道不会重复弹出
+                // 未上架时不发包
+                if (DailyCheckinRewards.isPublished() && player.getLevel() >= DailyCheckinRewards.MIN_LEVEL) {
+                    int claimable = player.refreshCheckin();
+                    if (claimable >= 1) {
+                        player.sendPacket(PacketCreator.dailyCheckinSnapshot(claimable, player.getCheckinClaimed(), 0));
+                    }
+                }
+
+                // 伤害皮肤：登录时推送目录与背包（与每日签到同为 newcomer 时推送）
+                player.sendPacket(PacketCreator.damageSkinCatalog());
+                player.sendPacket(PacketCreator.damageSkinInventory(player));
+
+                // Hyper Skill：登录时初始化技能并同步点数
+                HyperSkillService hyperSkillService = ServerManager.getApplicationContext().getBean(HyperSkillService.class);
+                hyperSkillService.ensureSkills(player);
+                hyperSkillService.syncPoints(player);
             }
         } catch (Exception e) {
             e.printStackTrace();

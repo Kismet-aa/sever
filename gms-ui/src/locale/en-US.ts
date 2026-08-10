@@ -4,6 +4,8 @@ import cashShop from '@/views/game/cashShop/locale/en-US';
 import npcShop from '@/views/game/npcShop/locale/en-US';
 import gachapon from '@/views/game/gachapon/locale/en-US';
 import commandInfo from '@/views/game/commandInfo/locale/en-US';
+import dailyCheckin from '@/views/game/dailyCheckin/locale/en-US';
+import setItem from '@/views/game/setItem/locale/en-US';
 import workplace from '@/views/dashboard/workplace/locale/en-US';
 import informationSearch from '@/views/dashboard/informationSearch/locale/en-US';
 import account from '@/views/account/locale/en-US';
@@ -25,6 +27,8 @@ export default {
   'menu.game.gachapon': 'Gachapon',
   'menu.game.command': 'Command',
   'menu.game.file': 'File',
+  'menu.game.dailyCheckin': 'Daily Check-In',
+  'menu.game.setItem': 'Set Item',
   'menu.account': 'Account',
   'menu.account.list': 'Account List',
   'menu.account.player': 'Player',
@@ -54,5 +58,7 @@ export default {
   ...commandInfo,
   ...informationSearch,
   ...inventory,
+  ...dailyCheckin,
+  ...setItem,
   ...config,
 };

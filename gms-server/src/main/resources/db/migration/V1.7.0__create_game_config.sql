@@ -145,7 +145,7 @@ values ('world', '0', 'java.lang.Integer', 'flag', '0', '0=普通大区，1=活�
        ('server', 'Game Mechanics', 'java.lang.Boolean', 'use_anti_immunity_crash', 'false', '防御崩坏能够移除怪物的物理免疫和魔法免疫buff(Crash skills additionally removes the mob''s invincibility buffs.)'),
        ('server', 'Game Mechanics', 'java.lang.Boolean', 'use_undispel_holy_shield', 'false', '圣灵之盾能够防止怪物驱散技能(Holy shield buff also prevents players from suffering dispel from mobs.)'),
        ('server', 'Game Mechanics', 'java.lang.Boolean', 'use_full_holy_symbol', 'false', '神圣祈祷不需要队友也能获取经验加成(Holy symbol doesn''t require EXP sharers to work in full.)'),
-       ('server', 'Game Mechanics', 'java.lang.Boolean', 'use_add_slots_by_level', 'false', '每20级增加背包栏位(Slots are added each 20 levels.)'),
+       ('server', 'Game Mechanics', 'java.lang.Boolean', 'use_add_slots_by_level', 'false', '每5级增加背包栏位(Slots are added each 5 levels.)'),
        ('server', 'Game Mechanics', 'java.lang.Boolean', 'use_add_rates_by_level', 'false', '每20级增加倍率(Rates are added each 20 levels.)'),
        ('server', 'Game Mechanics', 'java.lang.Boolean', 'use_stack_coupon_rates', 'false', '倍率卡允许叠加(Multiple coupons effects builds up together.)'),
        ('server', 'Game Mechanics', 'java.lang.Boolean', 'use_perfect_pitch', 'false', '30级以上的玩家，每次升级获得一个音符(For level 30 or above, each level up grants player 1 perfect pitch.)'),

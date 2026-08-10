@@ -16148,7 +16148,7 @@
       </imgdir>
     </imgdir>
     <imgdir name="Ring">
-      <imgdir name="1112000">
+            <imgdir name="1112000">
         <string name="name" value="Sparkling Ring"/>
         <string name="desc" value="A sparkling ring."/>
       </imgdir>

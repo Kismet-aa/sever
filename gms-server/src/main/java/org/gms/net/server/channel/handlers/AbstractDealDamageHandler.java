@@ -38,6 +38,8 @@ import org.gms.constants.skills.*;
 import org.gms.net.AbstractPacketHandler;
 import org.gms.net.packet.InPacket;
 import org.gms.net.server.PlayerBuffValueHolder;
+import org.gms.net.server.Server;
+
 import org.gms.scripting.AbstractPlayerInteraction;
 import org.gms.server.StatEffect;
 import org.gms.server.TimerManager;
@@ -54,6 +56,7 @@ import org.gms.server.maps.MapItem;
 import org.gms.server.maps.MapObject;
 import org.gms.server.maps.MapObjectType;
 import org.gms.server.maps.MapleMap;
+import org.gms.util.I18nUtil;
 import org.gms.util.PacketCreator;
 import org.gms.util.Randomizer;
 import org.slf4j.Logger;
@@ -169,7 +172,7 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
             }*/
 
             int totDamage = 0;
-
+            int finalDamageBonus = player.getCurrentSetBonus().finalDamagePercent;
             if (attack.skill == ChiefBandit.MESO_EXPLOSION) {
                 int delay = 0;
                 for (Integer oned : attack.allDamage.keySet()) {
@@ -205,6 +208,7 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                     }
                 }
             }
+            long dptAttackDamage = 0L;
             for (Integer oned : attack.allDamage.keySet()) {
                 final Monster monster = map.getMonsterByOid(oned);
                 if (monster != null) {
@@ -266,15 +270,28 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                             onedList = _onedList;
                         }
                     }
-
+                    // 最终伤害加成
+                    // 先计算原始总和
+                    // 计算原始总伤害（使用绝对值，避免负数干扰）
                     for (Integer eachd : onedList) {
                         if (eachd < 0) {
                             eachd += Integer.MAX_VALUE;
                         }
                         totDamageToOneMonster += eachd;
                     }
+
+// 2. 计算额外增加的伤害（反推原始总和，再相减）
+                    int added = 0;
+                    if (finalDamageBonus != 0) {
+                        added = (int) ((long) totDamageToOneMonster * finalDamageBonus / (100 + finalDamageBonus));
+                        String msg = I18nUtil.getMessage("Character.finalDamage.bonus", added, totDamageToOneMonster);
+                        player.sendPacket(PacketCreator.earnTitleMessage(msg));
+                    }
+
                     totDamage += totDamageToOneMonster;
+                    dptAttackDamage += totDamageToOneMonster;
                     monster.aggroMonsterDamage(player, totDamageToOneMonster);
+                    //-------------------------------------------
                     if (player.getBuffedValue(BuffStat.PICKPOCKET) != null && (attack.skill == 0 || attack.skill == Rogue.DOUBLE_STAB || attack.skill == Bandit.SAVAGE_BLOW || attack.skill == ChiefBandit.ASSAULTER || attack.skill == ChiefBandit.BAND_OF_THIEVES || attack.skill == Shadower.ASSASSINATE || attack.skill == Shadower.TAUNT || attack.skill == Shadower.BOOMERANG_STEP)) {
                         Skill pickpocket = SkillFactory.getSkill(ChiefBandit.PICKPOCKET);
                         int picklv = (player.isGM()) ? pickpocket.getMaxLevel() : player.getSkillLevel(pickpocket);
@@ -495,6 +512,12 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                             damageMonsterWithSkill(player, map, monster, monster.getHp() - 1, attack.skill, 1777);
                         } else {
                             int HHDmg = (player.calculateMaxBaseDamage(player.getTotalWatk()) * (SkillFactory.getSkill(Paladin.HEAVENS_HAMMER).getEffect(player.getSkillLevel(SkillFactory.getSkill(Paladin.HEAVENS_HAMMER))).getDamage() / 100));
+                            int originalHHDmg = HHDmg;
+                            if (finalDamageBonus != 0) {
+                                HHDmg = (int) (HHDmg * (100 + finalDamageBonus) / 100.0);
+                                int addedDamage = HHDmg - originalHHDmg;
+                                player.dropMessage(1, "[最终伤害] 天降流星 +" + addedDamage + " 点额外伤害 (总伤害: " + HHDmg + ")");
+                            }
                             damageMonsterWithSkill(player, map, monster, (int) (Math.floor(Math.random() * (HHDmg / 5) + HHDmg * .8)), attack.skill, 1777);
                         }
                     } else if (attack.skill == Aran.COMBO_TEMPEST) {
@@ -502,6 +525,13 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                             damageMonsterWithSkill(player, map, monster, monster.getHp(), attack.skill, 0);
                         } else {
                             int TmpDmg = (player.calculateMaxBaseDamage(player.getTotalWatk()) * (SkillFactory.getSkill(Aran.COMBO_TEMPEST).getEffect(player.getSkillLevel(SkillFactory.getSkill(Aran.COMBO_TEMPEST))).getDamage() / 100));
+                            // 最终伤害加成
+                            int originalTmpDmg = TmpDmg;
+                            if (finalDamageBonus != 0) {
+                                TmpDmg = (int) (TmpDmg * (100 + finalDamageBonus) / 100.0);
+                                int addedDamage = TmpDmg - originalTmpDmg;
+                                player.dropMessage(1, "[最终伤害] 寒冰温迪戈 +" + addedDamage + " 点额外伤害 (总伤害: " + TmpDmg + ")");
+                            }
                             damageMonsterWithSkill(player, map, monster, (int) (Math.floor(Math.random() * (TmpDmg / 5) + TmpDmg * .8)), attack.skill, 0);
                         }
                     } else {
@@ -531,6 +561,7 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                     }
                 }
             }
+            player.dptOnDamage(attack.skill, dptAttackDamage);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -855,7 +886,11 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                     }
                 }
             }
-
+    // 套装最终伤害加成
+            int finalBonus = chr.getCurrentSetBonus().finalDamagePercent;
+            if (finalBonus != 0) {
+                calcDmgMax = (long) (calcDmgMax * (100 + finalBonus) / 100.0);
+            }
             for (int j = 0; j < ret.numDamage; j++) {
                 int damage = p.readInt();
                 long hitDmgMax = calcDmgMax;
@@ -921,6 +956,24 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
             p.skip(4);
             ret.position.setLocation(p.readShort(), p.readShort());
         }
+        // ========== 新增：应用最终伤害加成 ==========
+        int finalBonus = chr.getCurrentSetBonus().finalDamagePercent;
+        if (finalBonus != 0 && ret.skill != 0) { // 只对技能攻击加成（可调整条件）
+            double ratio = (100.0 + finalBonus) / 100.0;
+            for (List<Integer> dmgList : ret.allDamage.values()) {
+                if (dmgList == null) continue;
+                for (int i = 0; i < dmgList.size(); i++) {
+                    int val = dmgList.get(i);
+                    boolean negative = val < 0;
+                    long absVal = negative ? - (long) val : val;   // 注意暴击编码方式
+                    absVal = Math.round(absVal * ratio);
+                    if (absVal > Integer.MAX_VALUE) absVal = Integer.MAX_VALUE;
+                    dmgList.set(i, negative ? (int) -absVal : (int) absVal);
+                }
+            }
+        }
+        // ========================================
+
         return ret;
     }
 

@@ -206,6 +206,15 @@ public enum RecvOpcode implements Opcode {
     USE_HAMMER(0x104), // 使用锤子
 
     SET_HPMPALERT(0x1000), // 设置HP/MP警报
+    WORLD_MAP_PLAYERS(0x115), // 世界地图玩家列表请求
+    DAILY_CHECKIN(0x11A), // 每日签到
+    BEAUTY_ACTION(0x174), // 美容沙龙操作
+    SET_ITEM_BONUS_REQUEST(0x177), // 套装加成按需拉取请求（客户端悬停/绘制套装框时发送 setId）
+    DAMAGE_SKIN_APPLY(0x110), // 伤害皮肤装备
+    DAMAGE_SKIN_PURCHASE(0x111), // 伤害皮肤购买
+    HYPER_SKILL(0x3715), // 超级技能
+    USERINFOEX_REQUEST(0x3716), // 客户端悬停其他玩家装备时请求完整属性（含戒5/戒6）
+    EQUIP_VIEW_TOGGLE(0x3717), // 切换"是否允许其他玩家查看装备属性"开关
     ;
 
     private int code = -2;

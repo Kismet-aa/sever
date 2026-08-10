@@ -2,18 +2,42 @@
 <configuration status="ERROR" monitorInterval="300">
 
     <Properties>
+        <!-- ===================================================================== -->
+        <!-- 总控日志系统共享配置                                                    -->
+        <!-- 所有分类日志(主日志 + 各业务分类)统一复用以下滚动/保留策略，           -->
+        <!-- 修改此处即可一次性控制全部日志文件的切分大小、保留天数与上限体积。       -->
+        <!-- ===================================================================== -->
         <property name="basePath">logs</property>
         <property name="console_log_pattern">%d{yyyy-MM-dd HH:mm:ss.SSS} [%5level] ==> %m%n</property>
         <property name="log_pattern">%d{yyyy-MM-dd HH:mm:ss.SSS} [%5level] ==> %m%n</property>
+
+        <!-- 滚动切分：每个分类共用（按时间 + 按大小） -->
         <property name="every_file_size">10MB</property>
-        <property name="rolling_fileName">${basePath}/out.log</property>
-        <property name="rolling_filePattern">${basePath}/%d{yyyyMMdd}/out%i.log</property>
         <property name="rolling_max">10</property>
         <property name="rolling_timeInterval">1</property>
         <property name="rolling_timeModulate">true</property>
+
+        <!-- 分类日志保留策略（业务分类如签到，统一比主日志保留更久） -->
+        <property name="category_retention">7d</property>
+        <property name="category_max_size">200MB</property>
+
+        <!-- 主日志保留策略（高频全量日志，保留较短） -->
+        <property name="main_retention">1d</property>
+        <property name="main_max_size">100MB</property>
+
         <property name="console_print_level">DEBUG</property>
         <property name="file_print_level">DEBUG</property>
         <property name="output_log_level">INFO</property>
+
+        <!-- ===== 路径定义 ===== -->
+        <!-- 主日志（全量）：移至 logs/server/，避免清理策略误删分类日志 -->
+        <property name="main_fileName">${basePath}/server/out.log</property>
+        <property name="main_filePattern">${basePath}/server/%d{yyyyMMdd}/out%i.log</property>
+
+        <!-- 分类：签到 -->
+        <property name="checkin_fileName">${basePath}/checkin/checkin.log</property>
+        <property name="checkin_filePattern">${basePath}/checkin/%d{yyyyMMdd}/checkin%i.log</property>
+        <!-- 新增分类时，在此追加 <property name="xxx_fileName"> / <property name="xxx_filePattern"> 即可 -->
     </Properties>
 
     <appenders>
@@ -22,7 +46,8 @@
             <PatternLayout pattern="${console_log_pattern}"/>
         </Console>
 
-        <RollingFile name="RollingFile" fileName="${rolling_fileName}" filePattern="${rolling_filePattern}">
+        <!-- 主日志：全量运行日志（不在分类目录内） -->
+        <RollingFile name="RollingFile" fileName="${main_fileName}" filePattern="${main_filePattern}">
             <ThresholdFilter level="${file_print_level}" onMatch="ACCEPT" onMismatch="DENY"/>
             <PatternLayout pattern="${log_pattern}"/>
             <Policies>
@@ -30,24 +55,47 @@
                 <SizeBasedTriggeringPolicy size="${every_file_size}"/>
             </Policies>
             <DefaultRolloverStrategy max="${rolling_max}">
-                <Delete basePath="${basePath}" maxDepth="2">
-                    <IfLastModified age="1d"/>
-                    <IfAccumulatedFileSize exceeds="100MB" />
+                <Delete basePath="${basePath}/server" maxDepth="2">
+                    <IfLastModified age="${main_retention}"/>
+                    <IfAccumulatedFileSize exceeds="${main_max_size}" />
                 </Delete>
             </DefaultRolloverStrategy>
         </RollingFile>
+
+        <!-- 分类日志：签到（仅独立文件，不输出到控制台、不写入主日志） -->
+        <RollingFile name="CheckinFile" fileName="${checkin_fileName}" filePattern="${checkin_filePattern}">
+            <ThresholdFilter level="${file_print_level}" onMatch="ACCEPT" onMismatch="DENY"/>
+            <PatternLayout pattern="${log_pattern}"/>
+            <Policies>
+                <TimeBasedTriggeringPolicy interval="${rolling_timeInterval}" modulate="true"/>
+                <SizeBasedTriggeringPolicy size="${every_file_size}"/>
+            </Policies>
+            <DefaultRolloverStrategy max="${rolling_max}">
+                <Delete basePath="${basePath}/checkin" maxDepth="2">
+                    <IfLastModified age="${category_retention}"/>
+                    <IfAccumulatedFileSize exceeds="${category_max_size}" />
+                </Delete>
+            </DefaultRolloverStrategy>
+        </RollingFile>
+        <!-- 新增分类时，在此追加一个 <RollingFile>，name 与下方 Logger 的 AppenderRef 对应 -->
     </appenders>
 
     <loggers>
-        <!-- ���� Druid ����־���� -->
+        <!-- 降低 Druid 的日志级别 -->
         <Logger name="com.alibaba.druid" level="ERROR">
             <AppenderRef ref="Console"/>
         </Logger>
 
-        <!-- ���� flyway ����־���� -->
+        <!-- 降低 flyway 的日志级别 -->
         <Logger name="org.flywaydb" level="ERROR">
             <AppenderRef ref="Console"/>
         </Logger>
+
+        <!-- 分类日志 Logger：additivity=false 仅写入自己的文件，不向 root 冒泡 -->
+        <Logger name="org.gms.log.checkin" level="INFO" additivity="false">
+            <AppenderRef ref="CheckinFile"/>
+        </Logger>
+        <!-- 新增分类时，在此追加 <Logger name="org.gms.log.xxx" level="INFO" additivity="false"><AppenderRef ref="XxxFile"/></Logger> -->
 
         <root level="${output_log_level}">
             <appender-ref ref="RollingFile"/>

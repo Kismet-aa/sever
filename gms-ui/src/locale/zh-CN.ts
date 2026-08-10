@@ -4,6 +4,8 @@ import cashShop from '@/views/game/cashShop/locale/zh-CN';
 import npcShop from '@/views/game/npcShop/locale/zh-CN';
 import gachapon from '@/views/game/gachapon/locale/zh-CN';
 import commandInfo from '@/views/game/commandInfo/locale/zh-CN';
+import dailyCheckin from '@/views/game/dailyCheckin/locale/zh-CN';
+import setItem from '@/views/game/setItem/locale/zh-CN';
 import workplace from '@/views/dashboard/workplace/locale/zh-CN';
 import informationSearch from '@/views/dashboard/informationSearch/locale/zh-CN';
 import account from '@/views/account/locale/zh-CN';
@@ -26,6 +28,8 @@ export default {
   'menu.game.gachapon': '百宝箱',
   'menu.game.command': 'GM指令',
   'menu.game.file': '文件管理',
+  'menu.game.dailyCheckin': '每日签到',
+  'menu.game.setItem': '套装管理',
   'menu.account': '玩家管理',
   'menu.account.list': '账户列表',
   'menu.account.player': '玩家管理',
@@ -57,5 +61,7 @@ export default {
   ...commandInfo,
   ...informationSearch,
   ...inventory,
+  ...dailyCheckin,
+  ...setItem,
   ...config,
 };

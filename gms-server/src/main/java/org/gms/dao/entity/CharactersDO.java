@@ -200,6 +200,24 @@ public class CharactersDO implements Serializable {
     @Column("partySearch")
     private Boolean partySearch;
 
+    @Column("allow_view_equip")
+    private Boolean allowViewEquip;
+
     private Long jailexpire;
+
+    @Column("checkinday")
+    private Integer checkinday;
+
+    @Column("checkinclaimed")
+    private Integer checkinclaimed;
+
+    @Column("checkinlastclaim")
+    private Long checkinlastclaim;
+
+    @Column("damageskin_active")
+    private Integer damageskinActive;
+
+    @Column("damageskin_owned")
+    private String damageskinOwned;
 
 }

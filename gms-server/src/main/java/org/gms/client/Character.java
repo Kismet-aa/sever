@@ -67,6 +67,7 @@ import org.gms.scripting.AbstractPlayerInteraction;
 import org.gms.scripting.event.EventInstanceManager;
 import org.gms.scripting.item.ItemScriptManager;
 import org.gms.server.*;
+import org.gms.server.beauty.AppearanceOverlayStorage;
 import org.gms.server.ExpLogger.ExpLogRecord;
 import org.gms.server.ItemInformationProvider.ScriptedItem;
 import org.gms.server.events.Events;
@@ -108,7 +109,17 @@ import static java.util.concurrent.TimeUnit.*;
 
 public class Character extends AbstractCharacterObject {
     private static final Logger log = LoggerFactory.getLogger(Character.class);
-
+    public static final int DAMAGE_RANK_DOT_SKILL_ID = -1;
+    private static final int ETC_EXP_BOOST_ITEM_ID = 4300020; //石榴石母矿
+    private static final int ETC_DROP_BOOST_ITEM_ID = 4300021; //石榴石母矿2
+    // ========== 最终伤害加成系统（支持多来源） ==========
+    private int finalDamagePercent = 0;       // 最终伤害总值（百分比，例如 5 表示 +5%）
+    private int setFinalDamage = 0;           // 套装提供的最终伤害
+    private int skillFinalDamage = 0;         // 技能提供的最终伤害
+    private int potionFinalDamage = 0;        // 药水/消耗品提供的最终伤害
+    private int eventFinalDamage = 0;         // 活动/限时 Buff 提供的最终伤害
+    private Map<Integer, Integer> lastSetBonusSkillLevels;
+    private boolean setSkillBonusSent = false;   // 0x176 全量技能文案是否已在进入地图后下发（一次性）
     @Getter
     @Setter
     private int world;
@@ -142,6 +153,9 @@ public class Character extends AbstractCharacterObject {
     @Setter
     @Getter
     private int face;
+    // 外观覆盖：动漫皮肤占帽槽，仅改外观，不影响真帽子属性
+    private int animeCapOverlay = 0;
+    private boolean animeCapOverlayLoaded = false;
     @Setter
     @Getter
     private int fame;
@@ -248,6 +262,12 @@ public class Character extends AbstractCharacterObject {
     private long lastExpression = 0;
     @Setter
     private long jailExpiration = -1;
+    private int checkinDay = 0;
+    private int checkinClaimed = 0;
+    private long checkinLastClaim = 0;
+
+    private int damageSkinActive = 0;
+    private String damageSkinOwned = "";
     private transient int localstr, localdex, localluk, localint_, localmagic, localwatk;
     private transient int equipmaxhp, equipmaxmp, equipstr, equipdex, equipluk, equipint_, equipmagic, equipwatk, localchairhp, localchairmp;
     private int localchairrate;
@@ -256,6 +276,10 @@ public class Character extends AbstractCharacterObject {
     private boolean equipchanged = true, berserk, hasMerchant, hasSandboxItem = false, whiteChat = false;
     @Setter
     private boolean canRecvPartySearchInvite = true;
+    // 是否允许其他玩家查看本角色装备（含戒5/戒6 与增强属性）。关闭时别人只能看到带了什么装备，看不到具体属性
+    @Getter
+    @Setter
+    private boolean allowViewEquip = true;
     @Getter
     private boolean equippedMesoMagnet = false;
     @Getter
@@ -466,6 +490,40 @@ public class Character extends AbstractCharacterObject {
     @Setter
     @Getter
     private boolean chasing = false;
+
+    // ========== DamageRank Tracker ==========
+    private static final class DptPlayerStat {
+        final int charId;
+        String name;
+        int jobId;
+        long totalDamage = 0L;
+
+        DptPlayerStat(int charId, String name, int jobId) {
+            this.charId = charId;
+            this.name = name;
+            this.jobId = jobId;
+        }
+    }
+
+    private static final class DptSkillStat {
+        final int skillId;
+        long totalDamage = 0L;
+        long maxDamage = 0L;
+        long minDamage = Long.MAX_VALUE;
+        int count = 0;
+
+        DptSkillStat(int skillId) {
+            this.skillId = skillId;
+        }
+    }
+
+    private long dptStartMs = 0L;
+    private long dptTotalDmg = 0L;
+    private boolean dptActive = false;
+    private final Map<Integer, DptPlayerStat> dptPlayerView = new LinkedHashMap<>();
+    private final Map<Integer, DptSkillStat> dptSkillStats = new LinkedHashMap<>();
+    // ========== End DamageRank Tracker ==========
+
     private float mobExpRate = -1;
 
     @Getter
@@ -483,7 +541,6 @@ public class Character extends AbstractCharacterObject {
     private static final AccountService accountService = ServerManager.getApplicationContext().getBean(AccountService.class);
     private static final HpMpAlertService hpMpAlertService = ServerManager.getApplicationContext().getBean(HpMpAlertService.class);
     private static final InventoryService inventoryService = ServerManager.getApplicationContext().getBean(InventoryService.class);
-
     /**
      * 最后攻击时间
      * 用来校验攻击速度是否过快
@@ -491,7 +548,6 @@ public class Character extends AbstractCharacterObject {
     @Setter
     @Getter
     private long lastAttackTime = 0;
-
     private Character() {
         super.setListener(new CharacterListener(this));
         useCS = false;
@@ -838,7 +894,7 @@ public class Character extends AbstractCharacterObject {
 
     public void newClient(Client c) {
         this.loggedIn = true;
-        c.setAccountName(this.client.getAccountName());//No null's for accountName
+        c.setAccountName(this.client.getAccountName());
         this.setClient(c);
         this.map = c.getChannelServer().getMapFactory().getMap(getMapId());
         Portal portal = map.findClosestPlayerSpawnpoint(getPosition());
@@ -847,8 +903,14 @@ public class Character extends AbstractCharacterObject {
         }
         this.setPosition(portal.getPosition());
         this.initialSpawnPoint = portal.getId();
-    }
 
+        // 强制触发套装计算（确保装备列表初始化）
+        getCurrentSetBonus();
+
+        // 完整刷新装备效果（技能、外观等）
+        equipChanged();
+        this.loggedIn = true;
+    }
     public String getMedalText() {
         String medal = "";
         final Item medalItem = getInventory(InventoryType.EQUIPPED).getItem((short) -49);
@@ -2633,6 +2695,20 @@ public class Character extends AbstractCharacterObject {
         }
     }
 
+    public int getAnimeCapOverlay() {
+        if (!animeCapOverlayLoaded) {
+            animeCapOverlay = AppearanceOverlayStorage.getAnimeCapOverlay(getId());
+            animeCapOverlayLoaded = true;
+        }
+        return animeCapOverlay;
+    }
+
+    public void setAnimeCapOverlay(int itemId) {
+        this.animeCapOverlay = itemId;
+        this.animeCapOverlayLoaded = true;
+        AppearanceOverlayStorage.setAnimeCapOverlay(getId(), itemId);
+    }
+
     public void equipChanged() {
         getMap().broadcastUpdateCharLookMessage(this, this);
         equipchanged = true;
@@ -2640,6 +2716,13 @@ public class Character extends AbstractCharacterObject {
         if (getMessenger() != null) {
             getWorldServer().updateMessenger(getMessenger(), getName(), getWorld(), client.getChannel());
         }
+        updateSingleStat(Stat.STR, getStr());
+        updateSingleStat(Stat.DEX, getDex());
+        updateSingleStat(Stat.INT, getInt());
+        updateSingleStat(Stat.LUK, getLuk());
+
+        // 套装加成统一刷新（最终伤害同步 + 技能等级即时刷新 + 客户端展示封包）
+        refreshSetBonus();
     }
 
     public void cancelDiseaseExpireTask() {
@@ -2648,6 +2731,7 @@ public class Character extends AbstractCharacterObject {
             diseaseExpireTask = null;
         }
     }
+
 
     public void diseaseExpireTask() {
         if (diseaseExpireTask == null) {
@@ -2918,6 +3002,7 @@ public class Character extends AbstractCharacterObject {
     }
 
     private synchronized void gainExpInternal(long gain, int equip, int party, boolean show, boolean inChat, boolean white) {   // need of method synchonization here detected thanks to MedicOP
+        final int levelBefore = level;
         long total = Math.max(gain + equip + party, -exp.get());
 
         if (level < getMaxLevel() && (allowExpGain || this.getEventInstance() != null)) {
@@ -2936,7 +3021,7 @@ public class Character extends AbstractCharacterObject {
             while (exp.get() >= ExpTable.getExpNeededForLevel(level)) {
                 levelUp(true);
 
-                String msg = I18nUtil.getMessage("Character.levelUp.globalNotice", getName(), getMap().getMapName(), getLevel());
+                String msg = I18nUtil.getMessage("Character.finalDamage.bonus", getName(), getMap().getMapName(), getLevel());
                 if (GameConfig.getServerBoolean("use_announce_global_level_up") && !isGM()) {
                     for (Character player : getWorldServer().getPlayerStorage().getAllCharacters()) {
                         // 如果玩家在商城，将会以弹窗的形式发送，一堆弹窗会把玩家逼疯！
@@ -2953,6 +3038,16 @@ public class Character extends AbstractCharacterObject {
                     break;
                 }
                 if (GameConfig.getServerBoolean("use_level_up_protect")) break;
+            }
+
+            // 每日签到：角色升级跨过最低等级（如 14 -> 15）时，必须主动把快照推给客户端，
+            // 否则达到等级后功能入口不会出现，必须重登 / 换频道才生效。
+            if (levelBefore < DailyCheckinRewards.MIN_LEVEL && level >= DailyCheckinRewards.MIN_LEVEL
+                    && DailyCheckinRewards.isPublished()) {
+                int claimable = refreshCheckin();
+                if (claimable >= 1) {
+                    sendPacket(PacketCreator.dailyCheckinSnapshot(claimable, getCheckinClaimed(), 0));
+                }
             }
 
             if (leftover > 0) {
@@ -4486,9 +4581,200 @@ public class Character extends AbstractCharacterObject {
             return 1;
         }
 
-        return expRate;
+        return expRate + getETCExpBonus();
+    }
+    /**
+     * 根据背包中 ETC 道具的数量获取额外经验倍率
+     * 每个道具增加 0.01 倍（即 1%）
+     */
+    //实时计算加成
+    public float getETCExpBonus() {
+        int count = getInventory(InventoryType.ETC).countById(ETC_EXP_BOOST_ITEM_ID);
+        return count * 0.01f;
+    }
+    //实时计算加成结束
+    public SetItemManager.SetBonus getCurrentSetBonus() {
+        return SetItemManager.getTotalSetBonus(this);
     }
 
+    /**
+     * 统一刷新套装加成并下发客户端：最终伤害同步、技能等级即时刷新、0x175/0x176 展示封包。
+     * 登录、换装、reload 后均走本方法，单点维护。
+     */
+    public void refreshSetBonus() {
+        SetItemManager.SetBonus currentBonus = getCurrentSetBonus();
+
+        // 0) 重新计算本地属性（套装属性/攻击/HP/MP 等），保证 reload 改配置后在线玩家即时生效
+        updateLocalStats();
+        // 0.5) 增量下发套装影响的基础属性，让客户端面板即时刷新（HP/MP 已由 updateLocalStats 下发）
+        updateSingleStat(Stat.STR, getStr());
+        updateSingleStat(Stat.DEX, getDex());
+        updateSingleStat(Stat.INT, getInt());
+        updateSingleStat(Stat.LUK, getLuk());
+
+        // 1) 最终伤害同步（仅更新本地值，不单独发送封包；攻击结算时由 AbstractDealDamageHandler 读取）
+        int newSetFinal = currentBonus.finalDamagePercent;
+        if (getSetFinalDamage() != newSetFinal) {
+            addSetFinalDamage(newSetFinal - getSetFinalDamage());
+        }
+
+        // 2) 技能等级即时刷新（仅当角色已在地图内时发送 updateSkill）
+        if (getMap() != null && getMap().getCharacterById(getId()) != null) {
+            if (lastSetBonusSkillLevels == null) {
+                lastSetBonusSkillLevels = new HashMap<>();
+            }
+            // 先恢复“之前有加成、现在没了”的技能到基础等级（换套装/脱装备场景）
+            for (int oldSkillId : lastSetBonusSkillLevels.keySet()) {
+                if (!currentBonus.skillLevels.containsKey(oldSkillId)) {
+                    Skill oldSkill = SkillFactory.getSkill(oldSkillId);
+                    if (oldSkill != null && skills.containsKey(oldSkill)) {
+                        SkillEntry entry = skills.get(oldSkill);
+                        sendPacket(PacketCreator.updateSkill(oldSkillId, entry.skillLevel, entry.masterLevel, entry.expiration));
+                    }
+                }
+            }
+            // 再下发当前有加成的技能：基础等级照常发(updateSkill)，套装加成数值单独用 0x179 下发。
+            // 客户端技能窗据此显示 原等级(+x)（加成由 GetSkillLevel hook 并入，不写进基础等级，避免原生 (+x) 失效）。
+            for (Map.Entry<Integer, Integer> bonusEntry : currentBonus.skillLevels.entrySet()) {
+                int skillId = bonusEntry.getKey();
+                Skill skill = SkillFactory.getSkill(skillId);
+                if (skill == null || !skills.containsKey(skill)) continue;
+                SkillEntry entry = skills.get(skill);
+                // 发基础等级（原始学习等级，不含套装加成），让客户端技能记录保持基础值
+                sendPacket(PacketCreator.updateSkill(skillId, entry.skillLevel, entry.masterLevel, entry.expiration));
+            }
+            // 套装技能加成数值包（skillId -> 加成等级），供客户端技能窗显示 (+x)
+            sendPacket(PacketCreator.sendSetSkillBonus(currentBonus.skillLevels));
+            lastSetBonusSkillLevels.clear();
+            lastSetBonusSkillLevels.putAll(currentBonus.skillLevels);
+        }
+
+        // 3) 下发客户端插件展示封包（最终伤害%+皮肤、技能加成）
+        sendSetBonusPackets();
+    }
+
+    /**
+     * 发送套装相关展示封包给客户端插件：0x175 最终伤害%+伤害皮肤、0x176 技能加成。
+     */
+    public void sendSetBonusPackets() {
+        SetItemManager.SetBonus bonus = getCurrentSetBonus();
+        sendPacket(PacketCreator.setItemFinalDamageBonus(bonus.finalDamagePercent, bonus.damageSkinId));
+        // 0x176：进入地图(mapid!=0)后一次性下发「全部含技能套装的技能加成文字」，客户端缓存后于 WZ 读取时查表显示；
+        // 之后换装不再重发。reload 由 SetItemManager 调 resetSetSkillBonusCache() 重置标记触发在线玩家重收。
+        if (getMapId() != 0 && !setSkillBonusSent) {
+            // 0x176（mode 0 全量覆盖）：下发所有「启用」套装（含无技能加成者，enabled=1），
+            // 供客户端门控「禁用不绘制」——禁用套装不在本集合中 -> 客户端不绘制其加成。
+            Map<Integer, String> setSkill = new HashMap<>();
+            for (int setId : SetItemManager.getEnabledSetIds()) {
+                String t = SetItemManager.buildSetSkillText(setId, getJob().getId());
+                setSkill.put(setId, t == null ? "" : t);
+            }
+            System.out.println("[SetItemSkill][0x176] sent full enabled set map, size=" + setSkill.size());
+            sendPacket(PacketCreator.setItemSkillBonus(setSkill));
+            setSkillBonusSent = true;
+        }
+    }
+
+    // reload 套装配置后，允许在下次 refreshSetBonus 时重新下发全量 0x176（在线玩家免重登生效）
+    public void resetSetSkillBonusCache() {
+        this.setSkillBonusSent = false;
+    }
+
+
+    private int convertSkillIdByJob(int originalSkillId, int jobId) {
+        // 示例：原套装中使用的“通用技能ID” 4000001（代表精准系列）
+        if (originalSkillId == 1000001) {
+            switch (jobId) {
+                // 战士系
+                case 100: return 1001005;//战士
+                case 200: return 2001005;
+                case 300: return 3001005;
+                case 400: return 4000000;
+                case 500: return 5000000;
+                default:
+                    return -1;        // 未匹配的职业，无效
+            }
+        }
+        if (originalSkillId == 1000002) {
+            switch (jobId) {
+                // 战士系
+                case 110: return 1001005;
+                case 120: return 1001005;
+                case 130: return 1001005;
+                case 210: return 2101004;
+                case 220: return 2201005;
+                case 230: return 2301004;
+                case 310: return 3101005;
+                case 320: return 3201005;
+                case 410: return 4100001;
+                case 420: return 4201005;
+                case 510: return 5101003;
+                case 520: return 5201001;
+                default:
+                    return -1;        // 未匹配的职业，无效
+            }
+        }
+        if (originalSkillId == 1000003) {
+            switch (jobId) {
+                // 战士系
+                case 111: return 1111002;
+                case 121: return 1211002;
+                case 131: return 1311001;
+                case 211: return 2111003;//致命毒雾
+                case 221: return 2211003;
+                case 231: return 2301004;
+                case 311: return 3111004;
+                case 321: return 3211004;
+                case 411: return 4111002;
+                case 421: return 4211004;
+                case 511: return 5111006;
+                case 521: return 5211004;
+                default:
+                    return -1;        // 未匹配的职业，无效
+            }
+        }
+        if (originalSkillId == 1000004) {
+            switch (jobId) {
+                // 战士系
+                case 112: return 1121008;
+                case 122: return 1221009;
+                case 132: return 1311001;
+                case 212: return 2121006;
+                case 222: return 2221006;
+                case 232: return 2321000;
+                case 312: return 3121004;
+                case 322: return 3221001;
+                case 412: return 4121007;
+                case 422: return 4221007;
+                case 512: return 5121007;
+                case 522: return 5221004;
+                default:
+                    return -1;        // 未匹配的职业，无效
+            }
+        }
+        // 可以继续添加其他 originalSkillId 的分支
+        // if (originalSkillId == 4000002) { ... }
+
+        // 如果没有对应的转换规则，返回原ID（不转换）
+        return originalSkillId;
+    }
+    //------------------实时计算加成结束-------------------
+    @Override
+    public int getStr() {
+        return attrStr + getCurrentSetBonus().str;
+    }
+    @Override
+    public int getDex() {
+        return attrDex + getCurrentSetBonus().dex;
+    }
+    @Override
+    public int getInt() {
+        return attrInt + getCurrentSetBonus().int_;
+    }
+    @Override
+    public int getLuk() {
+        return attrLuk + getCurrentSetBonus().luk;
+    }
     public float getLevelExpRate() {
         if (hasNoviceExpRate()) return 1; // 新手经验保护
 
@@ -4526,12 +4812,17 @@ public class Character extends AbstractCharacterObject {
     }
 
     public float getRawDropRate() {
-        return dropRate / (dropCoupon * getWorldServer().getDropRate());
+        return (dropRate + getETCDropBonus())/ (dropCoupon * getWorldServer().getDropRate());
     }
 
     public float getBossDropRate() {
         World w = getWorldServer();
-        return (dropRate / w.getDropRate()) * w.getBossDropRate();
+        return (dropRate + getETCDropBonus() / w.getDropRate()) * w.getBossDropRate();
+    }
+    // 爆率
+    public float getETCDropBonus() {
+        int count = getInventory(InventoryType.ETC).countById(ETC_DROP_BOOST_ITEM_ID);
+        return count * 0.01f;
     }
 
     public int getCouponMesoRate() {
@@ -5172,6 +5463,156 @@ public class Character extends AbstractCharacterObject {
         }
     }
 
+    // ========== DamageRank Tracker Methods ==========
+    private void dptClearRuntimeState(boolean sendResetPacket) {
+        this.dptTotalDmg = 0L;
+        this.dptPlayerView.clear();
+        this.dptSkillStats.clear();
+
+        if (sendResetPacket) {
+            this.sendPacket(PacketCreator.dptReset());
+        }
+    }
+
+    private void dptSendFullSnapshot() {
+        this.sendPacket(PacketCreator.dptReset());
+
+        for (DptPlayerStat stat : this.dptPlayerView.values()) {
+            this.sendPacket(PacketCreator.dptPlayerUpdate(
+                    stat.charId,
+                    stat.name,
+                    stat.jobId,
+                    stat.totalDamage
+            ));
+        }
+
+        for (DptSkillStat stat : this.dptSkillStats.values()) {
+            this.sendPacket(PacketCreator.dptSkillUpdate(
+                    stat.skillId,
+                    dptResolveSkillName(stat.skillId),
+                    0L,
+                    stat.totalDamage,
+                    stat.maxDamage,
+                    stat.minDamage == Long.MAX_VALUE ? 0L : stat.minDamage,
+                    stat.count
+            ));
+        }
+    }
+
+    public void damageRankOpen() {
+        if (this.dptStartMs > 0L && !this.dptActive) {
+            this.dptActive = true;
+            dptSendFullSnapshot();
+            return;
+        }
+
+        if (this.dptStartMs == 0L) {
+            this.dptStartMs = System.currentTimeMillis();
+            this.dptActive = true;
+            dptClearRuntimeState(true);
+            return;
+        }
+
+        dptSendFullSnapshot();
+    }
+
+    public void damageRankClose() {
+        if (!this.dptActive) {
+            return;
+        }
+        this.dptActive = false;
+    }
+
+    public void damageRankReset() {
+        this.dptActive = false;
+        this.dptStartMs = 0L;
+        dptClearRuntimeState(true);
+    }
+
+    private void dptRecordObservedPlayerDamage(Character attacker, long dmg) {
+        if (!this.dptActive) return;
+        if (dmg <= 0L) return;
+
+        DptPlayerStat stat = dptPlayerView.computeIfAbsent(
+                attacker.getId(),
+                id -> new DptPlayerStat(attacker.getId(), attacker.getName(), attacker.getJob().getId())
+        );
+
+        stat.name = attacker.getName();
+        stat.jobId = attacker.getJob().getId();
+        stat.totalDamage += dmg;
+        this.sendPacket(PacketCreator.dptPlayerUpdate(
+                stat.charId,
+                stat.name,
+                stat.jobId,
+                stat.totalDamage
+        ));
+    }
+
+    public void dptOnDamage(int skillId, long dmg) {
+        if (dmg <= 0L) return;
+
+        final MapleMap map = this.getMap();
+        if (map == null) return;
+
+        final int normalizedSkillId = skillId < 0 ? skillId : Math.max(0, skillId);
+
+        if (this.dptActive) {
+            this.dptTotalDmg += dmg;
+
+            if (normalizedSkillId >= 0) {
+                DptSkillStat stat = dptSkillStats.computeIfAbsent(
+                        normalizedSkillId,
+                        DptSkillStat::new
+                );
+                stat.totalDamage += dmg;
+                stat.count += 1;
+                if (dmg > stat.maxDamage) stat.maxDamage = dmg;
+                if (dmg < stat.minDamage) stat.minDamage = dmg;
+                this.sendPacket(PacketCreator.dptSkillUpdate(
+                        normalizedSkillId,
+                        dptResolveSkillName(normalizedSkillId),
+                        dmg,
+                        stat.totalDamage,
+                        stat.maxDamage,
+                        stat.minDamage == Long.MAX_VALUE ? 0L : stat.minDamage,
+                        stat.count
+                ));
+            }
+
+            DptSkillStat totalStat = dptSkillStats.computeIfAbsent(
+                    DAMAGE_RANK_DOT_SKILL_ID,
+                    DptSkillStat::new
+            );
+            totalStat.totalDamage += dmg;
+            totalStat.count += 1;
+            if (dmg > totalStat.maxDamage) totalStat.maxDamage = dmg;
+            if (dmg < totalStat.minDamage) totalStat.minDamage = dmg;
+            this.sendPacket(PacketCreator.dptSkillUpdate(
+                    DAMAGE_RANK_DOT_SKILL_ID,
+                    dptResolveSkillName(DAMAGE_RANK_DOT_SKILL_ID),
+                    dmg,
+                    totalStat.totalDamage,
+                    totalStat.maxDamage,
+                    totalStat.minDamage == Long.MAX_VALUE ? 0L : totalStat.minDamage,
+                    totalStat.count
+            ));
+        }
+
+        for (Character viewer : map.getAllPlayers()) {
+            if (viewer == null) continue;
+            viewer.dptRecordObservedPlayerDamage(this, dmg);
+        }
+    }
+
+    private static String dptResolveSkillName(int skillId) {
+        if (skillId == 0) {
+            return "普通攻击";
+        }
+        return SkillFactory.getSkillName(skillId);
+    }
+    // ========== End DamageRank Tracker Methods ==========
+
     public final QuestStatus getQuestNAdd(final Quest quest) {
         synchronized (quests) {
             if (!quests.containsKey(quest.getId())) {
@@ -5248,10 +5689,12 @@ public class Character extends AbstractCharacterObject {
     }
 
     public byte getSkillLevel(Skill skill) {
-        if (skills.get(skill) == null) {
-            return 0;
-        }
-        return skills.get(skill).skillLevel;
+        if (skills.get(skill) == null) return 0;
+        byte original = skills.get(skill).skillLevel;
+        int bonus = getCurrentSetBonus().skillLevels.getOrDefault(skill.getId(), 0);
+        int total = original + bonus;
+        if (total > skill.getMaxLevel()) total = skill.getMaxLevel();
+        return (byte) total;
     }
 
     public long getSkillExpiration(int skill) {
@@ -5774,7 +6217,7 @@ public class Character extends AbstractCharacterObject {
             getGuild().broadcast(PacketCreator.levelUpMessage(2, level, name), this.getId());
         }
 
-        if (level % 20 == 0) {
+        if (level % 5 == 0) {
             if (GameConfig.getServerBoolean("use_add_slots_by_level")) {
                 if (!isGM()) {
                     for (byte i = 1; i < 5; i++) {
@@ -6151,10 +6594,10 @@ public class Character extends AbstractCharacterObject {
 
         ret.level = this.getLevel();
         ret.job = this.getJob();
-        ret.attrStr = this.getStr();
-        ret.attrDex = this.getDex();
-        ret.attrInt = this.getInt();
-        ret.attrLuk = this.getLuk();
+        ret.attrStr = this.attrStr;
+        ret.attrDex = this.attrDex;
+        ret.attrInt = this.attrInt;
+        ret.attrLuk = this.attrLuk;
         ret.hp = this.getHp();
         ret.setMaxHp(this.getMaxHp());
         ret.mp = this.getMp();
@@ -6268,6 +6711,18 @@ public class Character extends AbstractCharacterObject {
         chr.setBuddylist(new BuddyList(charactersDO.getBuddyCapacity()));
         chr.setLastExpGainTime(charactersDO.getLastExpGainTime().getTime());
         chr.setCanRecvPartySearchInvite(charactersDO.getPartySearch());
+        chr.setAllowViewEquip(charactersDO.getAllowViewEquip() != null ? charactersDO.getAllowViewEquip() : true);
+        if (charactersDO.getCheckinday() != null) {
+            chr.checkinDay = charactersDO.getCheckinday();
+        }
+        if (charactersDO.getCheckinclaimed() != null) {
+            chr.checkinClaimed = charactersDO.getCheckinclaimed();
+        }
+        if (charactersDO.getCheckinlastclaim() != null) {
+            chr.checkinLastClaim = charactersDO.getCheckinlastclaim();
+        }
+        chr.damageSkinActive = charactersDO.getDamageskinActive() != null ? charactersDO.getDamageskinActive() : 0;
+        chr.damageSkinOwned = charactersDO.getDamageskinOwned() != null ? charactersDO.getDamageskinOwned() : "";
         chr.getInventory(InventoryType.EQUIP).setSlotLimit(charactersDO.getEquipslots());
         chr.getInventory(InventoryType.USE).setSlotLimit(charactersDO.getUseslots());
         chr.getInventory(InventoryType.SETUP).setSlotLimit(charactersDO.getSetupslots());
@@ -6464,6 +6919,11 @@ public class Character extends AbstractCharacterObject {
         cdo.setUseslots((int) chr.getSlots(1));
         cdo.setSetupslots((int) chr.getSlots(2));
         cdo.setEtcslots((int) chr.getSlots(3));
+        cdo.setCheckinday(chr.checkinDay);
+        cdo.setCheckinclaimed(chr.checkinClaimed);
+        cdo.setCheckinlastclaim(chr.checkinLastClaim);
+        cdo.setDamageskinActive(chr.damageSkinActive);
+        cdo.setDamageskinOwned(chr.damageSkinOwned);
         // todo 未完成
         return cdo;
     }
@@ -6880,11 +7340,19 @@ public class Character extends AbstractCharacterObject {
                 }
                 // Add throwing stars to dmg.
             }
+            // 套装加成（实时计算）：属性已由 getStr/getDex/... 初始化包含，
+            // 此处仅补 攻击/魔攻/HP/MP
+            SetItemManager.SetBonus bonus = getCurrentSetBonus();
+            localwatk += bonus.pad;
+            localmagic += bonus.mad;
+            localMaxHp += bonus.maxHp;
+            localMaxMp += bonus.maxMp;
         } finally {
             statWlock.unlock();
             chrLock.unlock();
             effLock.unlock();
         }
+        //System.out.println("[DEBUG] reapplyLocalStats END, about to send packets?");
     }
 
     public List<Pair<Stat, Integer>> recalcLocalStats() {
@@ -7344,6 +7812,108 @@ public class Character extends AbstractCharacterObject {
         return false;
     }
 
+    // ===== Daily Check-In methods =====
+
+    public int getCheckinDay() {
+        return checkinDay;
+    }
+
+    public int getCheckinClaimed() {
+        return checkinClaimed;
+    }
+
+    public long getCheckinCooldownSeconds() {
+        long elapsed = System.currentTimeMillis() - checkinLastClaim;
+        long cooldown = 86_400_000L - elapsed;
+        return cooldown > 0 ? cooldown / 1000 : 0;
+    }
+
+    /**
+     * Normalize the 24-hour streak and return the day that is claimable right now, or 0 if on cooldown.
+     */
+    public int refreshCheckin() {
+        if (checkinLastClaim <= 0) {
+            return 1; // first check-in ever
+        }
+        long elapsed = System.currentTimeMillis() - checkinLastClaim;
+        if (elapsed < 86_400_000L) {
+            return 0; // still on cooldown
+        }
+        if (elapsed > 2 * 86_400_000L) {
+            // streak broken (>48h), reset
+            checkinDay = 0;
+            checkinClaimed = 0;
+            return 1;
+        }
+        int nextDay = checkinDay + 1;
+        int cycle = DailyCheckinRewards.CYCLE_DAYS;
+        if (nextDay > cycle) {
+            // completed a full cycle, start a new one
+            checkinDay = 0;
+            checkinClaimed = 0;
+            return 1;
+        }
+        return nextDay;
+    }
+
+    /**
+     * Mark the given day (1-based) as claimed, advance the streak.
+     */
+    public void applyCheckinClaim(int day) {
+        this.checkinDay = day;
+        this.checkinClaimed |= (1 << (day - 1));
+        this.checkinLastClaim = System.currentTimeMillis();
+        // full cycle completed → reset for next cycle
+        if (day >= DailyCheckinRewards.CYCLE_DAYS) {
+            this.checkinDay = 0;
+            this.checkinClaimed = 0;
+        }
+    }
+
+    // ===== Damage Skin methods =====
+
+    public int getDamageSkinActive() {
+        return damageSkinActive;
+    }
+
+    public void setDamageSkinActive(int id) {
+        this.damageSkinActive = id;
+    }
+
+    public List<Integer> getOwnedDamageSkins() {
+        List<Integer> list = new ArrayList<>();
+        if (damageSkinOwned == null || damageSkinOwned.isEmpty()) {
+            return list;
+        }
+        for (String s : damageSkinOwned.split(",")) {
+            try {
+                list.add(Integer.parseInt(s.trim()));
+            } catch (NumberFormatException ignore) {
+            }
+        }
+        return list;
+    }
+
+    public boolean ownsDamageSkin(int id) {
+        for (int owned : getOwnedDamageSkins()) {
+            if (owned == id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void addDamageSkinOwned(int id) {
+        if (ownsDamageSkin(id)) {
+            return;
+        }
+        if (damageSkinOwned == null || damageSkinOwned.isEmpty()) {
+            damageSkinOwned = String.valueOf(id);
+        } else {
+            damageSkinOwned = damageSkinOwned + "," + id;
+        }
+    }
+
     public void saveCharToDB() {
         if (GameConfig.getServerBoolean("use_autosave")) {
             Runnable r = () -> saveCharToDB(true);
@@ -7370,7 +7940,7 @@ public class Character extends AbstractCharacterObject {
             con.setTransactionIsolation(Connection.TRANSACTION_READ_UNCOMMITTED);
 
             try {
-                try (PreparedStatement ps = con.prepareStatement("UPDATE characters SET level = ?, fame = ?, str = ?, dex = ?, luk = ?, `int` = ?, exp = ?, gachaexp = ?, hp = ?, mp = ?, maxhp = ?, maxmp = ?, sp = ?, ap = ?, gm = ?, skincolor = ?, gender = ?, job = ?, hair = ?, face = ?, map = ?, meso = ?, hpMpUsed = ?, spawnpoint = ?, party = ?, buddyCapacity = ?, messengerid = ?, messengerposition = ?, mountlevel = ?, mountexp = ?, mounttiredness= ?, equipslots = ?, useslots = ?, setupslots = ?, etcslots = ?,  monsterbookcover = ?, vanquisherStage = ?, dojoPoints = ?, lastDojoStage = ?, finishedDojoTutorial = ?, vanquisherKills = ?, matchcardwins = ?, matchcardlosses = ?, matchcardties = ?, omokwins = ?, omoklosses = ?, omokties = ?, dataString = ?, fquest = ?, jailexpire = ?, partnerId = ?, marriageItemId = ?, lastExpGainTime = ?, ariantPoints = ?, partySearch = ? WHERE id = ?", Statement.RETURN_GENERATED_KEYS)) {
+                try (PreparedStatement ps = con.prepareStatement("UPDATE characters SET level = ?, fame = ?, str = ?, dex = ?, luk = ?, `int` = ?, exp = ?, gachaexp = ?, hp = ?, mp = ?, maxhp = ?, maxmp = ?, sp = ?, ap = ?, gm = ?, skincolor = ?, gender = ?, job = ?, hair = ?, face = ?, map = ?, meso = ?, hpMpUsed = ?, spawnpoint = ?, party = ?, buddyCapacity = ?, messengerid = ?, messengerposition = ?, mountlevel = ?, mountexp = ?, mounttiredness= ?, equipslots = ?, useslots = ?, setupslots = ?, etcslots = ?,  monsterbookcover = ?, vanquisherStage = ?, dojoPoints = ?, lastDojoStage = ?, finishedDojoTutorial = ?, vanquisherKills = ?, matchcardwins = ?, matchcardlosses = ?, matchcardties = ?, omokwins = ?, omoklosses = ?, omokties = ?, dataString = ?, fquest = ?, jailexpire = ?, partnerId = ?, marriageItemId = ?, lastExpGainTime = ?, ariantPoints = ?, partySearch = ?, allow_view_equip = ?, checkinday = ?, checkinclaimed = ?, checkinlastclaim = ?, damageskin_active = ?, damageskin_owned = ? WHERE id = ?", Statement.RETURN_GENERATED_KEYS)) {
                     ps.setInt(1, level);    // thanks CanIGetaPR for noticing an unnecessary "level" limitation when persisting DB data
                     ps.setInt(2, fame);
 
@@ -7484,7 +8054,13 @@ public class Character extends AbstractCharacterObject {
                     ps.setTimestamp(53, new Timestamp(lastExpGainTime));
                     ps.setInt(54, ariantPoints);
                     ps.setBoolean(55, canRecvPartySearchInvite);
-                    ps.setInt(56, id);
+                    ps.setBoolean(56, allowViewEquip);
+                    ps.setInt(57, checkinDay);
+                    ps.setInt(58, checkinClaimed);
+                    ps.setLong(59, checkinLastClaim);
+                    ps.setInt(60, damageSkinActive);
+                    ps.setString(61, damageSkinOwned);
+                    ps.setInt(62, id);
 
                     int updateRows = ps.executeUpdate();
                     if (updateRows < 1) {
@@ -9672,5 +10248,45 @@ public class Character extends AbstractCharacterObject {
      */
     public void enableActions() {
         sendPacket(PacketCreator.enableActions());
+    }
+    public int getFinalDamagePercent() {
+        return finalDamagePercent;
+    }
+
+    public int getSetFinalDamage() {
+        return setFinalDamage;
+    }
+    /**
+     * 重新计算最终伤害总值（汇总所有来源）
+     */
+    private void recalcFinalDamageTotal() {
+        int total = setFinalDamage + skillFinalDamage + potionFinalDamage + eventFinalDamage;
+        this.finalDamagePercent = Math.max(0, total);
+    }
+
+    // ========== 各来源的修改方法 ==========
+    public void addSetFinalDamage(int amount) {
+        this.setFinalDamage += amount;
+        recalcFinalDamageTotal();
+    }
+
+    public void addSkillFinalDamage(int amount) {
+        this.skillFinalDamage += amount;
+        recalcFinalDamageTotal();
+    }
+
+    public void addPotionFinalDamage(int amount) {
+        this.potionFinalDamage += amount;
+        recalcFinalDamageTotal();
+    }
+
+    public void addEventFinalDamage(int amount) {
+        this.eventFinalDamage += amount;
+        recalcFinalDamageTotal();
+    }
+
+    public void clearSkillFinalDamage() {
+        this.skillFinalDamage = 0;
+        recalcFinalDamageTotal();
     }
 }

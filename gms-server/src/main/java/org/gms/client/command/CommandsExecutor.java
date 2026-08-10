@@ -209,6 +209,7 @@ public class CommandsExecutor {
         addCommand("luk", StatLukCommand.class);
         addCommand("enableauth", EnableAuthCommand.class);
         addCommand("toggleexp", ToggleExpCommand.class);
+        addCommand(new String[]{"checkin", "daily"}, CheckinCommand.class);
         addCommand("mylawn", MapOwnerClaimCommand.class);
 
         commandsNameDesc.add(levelCommandsCursor);
@@ -271,6 +272,7 @@ public class CommandsExecutor {
         addCommand("mobskill", 2, MobSkillCommand.class);
         addCommand("warpmap", 2, WarpMapCommand.class);
         addCommand("warparea", 2, WarpAreaCommand.class);
+        addCommand("maxmonsterbook", 2, MaxMonsterBookCommand.class);
 
         commandsNameDesc.add(levelCommandsCursor);
     }
@@ -390,6 +392,7 @@ public class CommandsExecutor {
         addCommand("setgmlevel", 6, SetGmLevelCommand.class);
         addCommand("warpworld", 6, WarpWorldCommand.class);
         addCommand("saveall", 6, SaveAllCommand.class);
+        addCommand("hyperpoints", 6, HyperPointsCommand.class);
         addCommand("dcall", 6, DCAllCommand.class);
         addCommand("mapplayers", 6, MapPlayersCommand.class);
         addCommand("getacc", 6, GetAccCommand.class);
