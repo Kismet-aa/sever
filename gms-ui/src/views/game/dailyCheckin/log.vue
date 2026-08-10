@@ -74,7 +74,7 @@
   </a-card>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
   import useLoading from '@/hooks/loading';
   import { reactive, ref } from 'vue';
   import {
@@ -95,8 +95,13 @@
   const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 
   const toIso = (s?: string) => (s ? s.replace(' ', 'T') : undefined);
-  const formatTime = (v?: string | number) =>
-    v ? new Date(v).toLocaleString('zh-CN') : '';
+  const formatTime = (v?: string | number) => {
+    if (!v) return '';
+    const d = new Date(v);
+    if (Number.isNaN(d.getTime())) return String(v);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  };
 
   const loadLogs = async () => {
     setLoading(true);
@@ -106,13 +111,14 @@
         startTime: toIso(timeRange.value?.[0]),
         endTime: toIso(timeRange.value?.[1]),
       };
-      const { data } = await getLogs(q);
+      const res = await getLogs(q);
+      const data = res.data as any;
       tableData.value = (data.records as DailyCheckinLogState[]) ?? [];
       pagination.current = data.pageNumber ?? 1;
       pagination.pageSize = data.pageSize ?? 20;
       pagination.total = data.totalRow ?? 0;
-      const { data: c } = await countLogs(q);
-      total.value = c ?? 0;
+      const c = await countLogs(q);
+      total.value = (c.data as number) ?? 0;
     } finally {
       setLoading(false);
     }
@@ -167,18 +173,12 @@
       return false;
     }
     try {
-      await copyCycle({ fromCycle: copyForm.fromCycle, toCycle: copyForm.toCycle });
+      await copyCycle({ fromCycle: copyForm.fromCycle, toCycle: copyForm.toCycle, password: copyForm.password });
       Message.success('已复用配置');
       return true;
     } catch (e) {
       return false;
     }
-  };
-</script>
-
-<script lang="ts">
-  export default {
-    name: 'DailyCheckinLog',
   };
 </script>
 

@@ -60,11 +60,20 @@ export interface DailyCheckinQueryState {
 export interface DailyCheckinCopyState {
   fromCycle?: number;
   toCycle?: number;
+  password?: string;
 }
 
 export interface DailyCheckinStatusState {
   published?: boolean;
   configuredDays?: number;
+}
+
+/** 分页返回结构（后端 MyBatis-Flex 分页封装） */
+export interface PageResult<T> {
+  records: T[];
+  pageNumber: number;
+  pageSize: number;
+  totalRow: number;
 }
 
 export function getRewards(condition: DailyCheckinRewardState) {
@@ -119,10 +128,12 @@ export function getStatus() {
   return axios.post('/dailyCheckin/v1/getStatus', {});
 }
 
+/** 物品搜索：走新版 /item/v1/search（拦截器自动包装 SubmitBody） */
 export function searchItems(keyword: string, limit = 50) {
   return axios.post('/item/v1/search', { keyword, limit });
 }
 
+/** 单物品信息：走新版 /item/v1/info */
 export function getItemInfo(id: number) {
   return axios.post('/item/v1/info', { id });
 }

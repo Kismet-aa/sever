@@ -169,6 +169,7 @@
 <script lang="ts" setup>
   import useLoading from '@/hooks/loading';
   import { ref } from 'vue';
+  import { useI18n } from 'vue-i18n';
   import {
     DailyCheckinRewardState,
     DailyCheckinStatusState,
@@ -183,6 +184,7 @@
   import DailyCheckinGrantForm from '@/views/game/dailyCheckin/reward.vue';
   import DailyCheckinLog from '@/views/game/dailyCheckin/log.vue';
 
+  const { t } = useI18n();
   const CYCLE_DAYS = 28;
 
   const { loading, setLoading } = useLoading(false);
@@ -192,8 +194,8 @@
   const loadData = async () => {
     setLoading(true);
     try {
-      const { data } = await getRewards({});
-      const configured = data as DailyCheckinRewardState[];
+      const res = await getRewards({});
+      const configured = (res.data as DailyCheckinRewardState[]) ?? [];
       const map = new Map<number, DailyCheckinRewardState>();
       configured.forEach((r) => {
         if (r.day) map.set(r.day, r);
@@ -222,8 +224,8 @@
 
   const loadStatus = async () => {
     try {
-      const { data } = await getStatus();
-      status.value = (data as DailyCheckinStatusState) ?? { published: false, configuredDays: 0 };
+      const res = await getStatus();
+      status.value = (res.data as DailyCheckinStatusState) ?? { published: false, configuredDays: 0 };
     } catch (e) {
       status.value = { published: false, configuredDays: 0 };
     }
@@ -231,8 +233,8 @@
 
   loadData();
 
-  const slotTypeName = (t: number) => {
-    switch (t) {
+  const slotTypeName = (ty: number) => {
+    switch (ty) {
       case 1: return 'Equip';
       case 2: return 'Use';
       case 3: return 'Set-up';
@@ -309,12 +311,6 @@
     } finally {
       publishing.value = false;
     }
-  };
-</script>
-
-<script lang="ts">
-  export default {
-    name: 'DailyCheckin',
   };
 </script>
 

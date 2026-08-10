@@ -96,7 +96,7 @@
   </a-modal>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
   import useLoading from '@/hooks/loading';
   import { ref } from 'vue';
   import {
@@ -106,11 +106,11 @@
     getItemInfo,
     getGrants,
     getRewards,
+    ItemSearchState,
     searchItems,
     updateGrant,
     updateReward,
   } from '@/api/dailyCheckin';
-  import type { ItemSearchState } from '@/api/dailyCheckin';
   import { getIconUrl } from '@/utils/mapleStoryAPI';
   import { Message } from '@arco-design/web-vue';
 
@@ -229,7 +229,6 @@
     setLoading(true);
     try {
       // 该天尚无奖励记录时，先创建一条记录，再保存道具明细。
-      // 注意：响应拦截器返回的是完整 ResultBody，实体内含在 .data 一层，切勿再取 .data.data
       if (!curReward.value.id) {
         const r: any = await updateReward({ day: curReward.value.day, cycle: curReward.value.cycle ?? 1 });
         const saved = (r?.data) as DailyCheckinRewardState | undefined;
@@ -272,12 +271,6 @@
     } finally {
       setLoading(false);
     }
-  };
-</script>
-
-<script lang="ts">
-  export default {
-    name: 'DailyCheckinGrantForm',
   };
 </script>
 

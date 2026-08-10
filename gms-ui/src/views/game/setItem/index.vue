@@ -67,7 +67,7 @@
       :title="editTitle"
       :width="960"
       :mask-closable="false"
-      @ok="saveForm"
+      :on-before-ok="saveForm"
       @cancel="editVisible = false"
     >
       <!-- 顶部：粘贴 XML 预览填充 -->
@@ -88,14 +88,16 @@
       <a-form :model="form" layout="vertical">
         <a-row :gutter="16">
           <a-col :span="8">
-            <a-form-item :label="$t('setItem.form.setId')"><a-input v-model="form.setId" allow-clear placeholder="100" /></a-form-item>
+            <a-form-item :label="$t('setItem.form.setId')">
+              <a-input-number v-model="form.setId" :min="0" :precision="0" allow-clear placeholder="100" style="width: 100%" />
+            </a-form-item>
           </a-col>
           <a-col :span="8">
             <a-form-item :label="$t('setItem.form.setName')"><a-input v-model="form.setName" allow-clear /></a-form-item>
           </a-col>
           <a-col :span="8">
             <a-form-item :label="$t('setItem.form.completeCount')">
-              <a-input v-model="form.completeCount" allow-clear placeholder="最大件数" />
+              <a-input-number v-model="form.completeCount" :min="0" :precision="0" allow-clear placeholder="最大件数" style="width: 100%" />
               <template #help>{{ $t('setItem.form.completeCountHelp') }}</template>
             </a-form-item>
           </a-col>
@@ -124,7 +126,9 @@
             </a-form-item>
           </a-col>
           <a-col :span="4">
-            <a-form-item :label="$t('setItem.form.sortOrder')"><a-input v-model="form.sortOrder" allow-clear /></a-form-item>
+            <a-form-item :label="$t('setItem.form.sortOrder')">
+              <a-input-number v-model="form.sortOrder" :min="0" :precision="0" allow-clear style="width: 100%" />
+            </a-form-item>
           </a-col>
         </a-row>
         <a-form-item :label="$t('setItem.form.remark')">
@@ -154,18 +158,20 @@
           <a-row :gutter="8" align="center">
             <a-col :span="4">
               <a-form-item :label="$t('setItem.tier.requiredCount')">
-                <a-input v-model="tier.requiredCount" allow-clear />
-                <template #help v-if="Number(tier.requiredCount) > Number(form.completeCount)">
+                <a-input-number v-model="tier.requiredCount" :min="1" :precision="0" allow-clear style="width: 100%" />
+                <template #help v-if="Number(tier.requiredCount) > Number(form.completeCount || 0)">
                   <span style="color: rgb(var(--danger-6))">{{ $t('setItem.tier.exceedMax') }}</span>
                 </template>
               </a-form-item>
             </a-col>
             <a-col :span="4">
-              <a-form-item :label="$t('setItem.tier.finalDamage')"><a-input v-model="tier.finalDamagePercent" allow-clear /></a-form-item>
+              <a-form-item :label="$t('setItem.tier.finalDamage')">
+                <a-input-number v-model="tier.finalDamagePercent" :min="0" :precision="0" allow-clear style="width: 100%" />
+              </a-form-item>
             </a-col>
             <a-col :span="12">
               <a-form-item :label="$t('setItem.tier.skills')">
-                <div style="display:flex; gap:8px; align-items:flex-start; width:100%">
+                <div style="display: flex; gap: 8px; align-items: flex-start; width: 100%">
                   <a-cascader
                     v-model="tier.skillCascaders"
                     :options="skillTree"
@@ -174,9 +180,16 @@
                     :max-tag-count="3"
                     allow-search
                     :placeholder="$t('setItem.tier.skillPlaceholder')"
-                    style="flex:1; min-width:0"
+                    style="flex: 1; min-width: 0"
                   />
-                  <a-input v-model="tier.skillLevel" :placeholder="$t('setItem.tier.skillLevel')" style="width:120px" allow-clear />
+                  <a-input-number
+                    v-model="tier.skillLevel"
+                    :min="0"
+                    :precision="0"
+                    :placeholder="$t('setItem.tier.skillLevel')"
+                    style="width: 120px"
+                    allow-clear
+                  />
                 </div>
                 <template #help>{{ $t('setItem.tier.skillHelp') }}</template>
               </a-form-item>
@@ -186,22 +199,22 @@
             </a-col>
           </a-row>
           <a-row :gutter="8">
-            <a-col :span="3"><a-form-item :label="$t('setItem.tier.str')"><a-input v-model="tier.str" allow-clear /></a-form-item></a-col>
-            <a-col :span="3"><a-form-item :label="$t('setItem.tier.dex')"><a-input v-model="tier.dex" allow-clear /></a-form-item></a-col>
-            <a-col :span="3"><a-form-item :label="$t('setItem.tier.int_')"><a-input v-model="tier.int_" allow-clear /></a-form-item></a-col>
-            <a-col :span="3"><a-form-item :label="$t('setItem.tier.luk')"><a-input v-model="tier.luk" allow-clear /></a-form-item></a-col>
-            <a-col :span="3"><a-form-item :label="$t('setItem.tier.pad')"><a-input v-model="tier.pad" allow-clear /></a-form-item></a-col>
-            <a-col :span="3"><a-form-item :label="$t('setItem.tier.mad')"><a-input v-model="tier.mad" allow-clear /></a-form-item></a-col>
-            <a-col :span="3"><a-form-item :label="$t('setItem.tier.pdd')"><a-input v-model="tier.pdd" allow-clear /></a-form-item></a-col>
-            <a-col :span="3"><a-form-item :label="$t('setItem.tier.mdd')"><a-input v-model="tier.mdd" allow-clear /></a-form-item></a-col>
+            <a-col :span="3"><a-form-item :label="$t('setItem.tier.str')"><a-input-number v-model="tier.str" :min="0" :precision="0" allow-clear style="width: 100%" /></a-form-item></a-col>
+            <a-col :span="3"><a-form-item :label="$t('setItem.tier.dex')"><a-input-number v-model="tier.dex" :min="0" :precision="0" allow-clear style="width: 100%" /></a-form-item></a-col>
+            <a-col :span="3"><a-form-item :label="$t('setItem.tier.int_')"><a-input-number v-model="tier.int_" :min="0" :precision="0" allow-clear style="width: 100%" /></a-form-item></a-col>
+            <a-col :span="3"><a-form-item :label="$t('setItem.tier.luk')"><a-input-number v-model="tier.luk" :min="0" :precision="0" allow-clear style="width: 100%" /></a-form-item></a-col>
+            <a-col :span="3"><a-form-item :label="$t('setItem.tier.pad')"><a-input-number v-model="tier.pad" :min="0" :precision="0" allow-clear style="width: 100%" /></a-form-item></a-col>
+            <a-col :span="3"><a-form-item :label="$t('setItem.tier.mad')"><a-input-number v-model="tier.mad" :min="0" :precision="0" allow-clear style="width: 100%" /></a-form-item></a-col>
+            <a-col :span="3"><a-form-item :label="$t('setItem.tier.pdd')"><a-input-number v-model="tier.pdd" :min="0" :precision="0" allow-clear style="width: 100%" /></a-form-item></a-col>
+            <a-col :span="3"><a-form-item :label="$t('setItem.tier.mdd')"><a-input-number v-model="tier.mdd" :min="0" :precision="0" allow-clear style="width: 100%" /></a-form-item></a-col>
           </a-row>
           <a-row :gutter="8">
-            <a-col :span="3"><a-form-item :label="$t('setItem.tier.acc')"><a-input v-model="tier.acc" allow-clear /></a-form-item></a-col>
-            <a-col :span="3"><a-form-item :label="$t('setItem.tier.eva')"><a-input v-model="tier.eva" allow-clear /></a-form-item></a-col>
-            <a-col :span="3"><a-form-item :label="$t('setItem.tier.speed')"><a-input v-model="tier.speed" allow-clear /></a-form-item></a-col>
-            <a-col :span="3"><a-form-item :label="$t('setItem.tier.jump')"><a-input v-model="tier.jump" allow-clear /></a-form-item></a-col>
-            <a-col :span="3"><a-form-item :label="$t('setItem.tier.maxHp')"><a-input v-model="tier.maxHp" allow-clear /></a-form-item></a-col>
-            <a-col :span="3"><a-form-item :label="$t('setItem.tier.maxMp')"><a-input v-model="tier.maxMp" allow-clear /></a-form-item></a-col>
+            <a-col :span="3"><a-form-item :label="$t('setItem.tier.acc')"><a-input-number v-model="tier.acc" :min="0" :precision="0" allow-clear style="width: 100%" /></a-form-item></a-col>
+            <a-col :span="3"><a-form-item :label="$t('setItem.tier.eva')"><a-input-number v-model="tier.eva" :min="0" :precision="0" allow-clear style="width: 100%" /></a-form-item></a-col>
+            <a-col :span="3"><a-form-item :label="$t('setItem.tier.speed')"><a-input-number v-model="tier.speed" :min="0" :precision="0" allow-clear style="width: 100%" /></a-form-item></a-col>
+            <a-col :span="3"><a-form-item :label="$t('setItem.tier.jump')"><a-input-number v-model="tier.jump" :min="0" :precision="0" allow-clear style="width: 100%" /></a-form-item></a-col>
+            <a-col :span="3"><a-form-item :label="$t('setItem.tier.maxHp')"><a-input-number v-model="tier.maxHp" :min="0" :precision="0" allow-clear style="width: 100%" /></a-form-item></a-col>
+            <a-col :span="3"><a-form-item :label="$t('setItem.tier.maxMp')"><a-input-number v-model="tier.maxMp" :min="0" :precision="0" allow-clear style="width: 100%" /></a-form-item></a-col>
           </a-row>
         </div>
       </a-form>
@@ -213,7 +226,7 @@
       :title="$t('setItem.import.title')"
       :width="860"
       :mask-closable="false"
-      @ok="doImport"
+      :on-before-ok="doImport"
       @cancel="importVisible = false"
     >
       <a-alert>{{ $t('setItem.import.tip') }}</a-alert>
@@ -264,27 +277,27 @@
   const tableData = ref<any[]>([]);
 
   interface TierEdit {
-    requiredCount: string;
-    finalDamagePercent: string;
+    requiredCount: number;
+    finalDamagePercent: number;
     // 多选技能：每项为一条级联 path（末位为 skillId）；skillLevel 为该档位所有技能的统一加成等级
     skillCascaders: any[][];
-    skillLevel: string;
-    str: string; dex: string; int_: string; luk: string;
-    pad: string; mad: string; pdd: string; mdd: string;
-    acc: string; eva: string; speed: string; jump: string;
-    maxHp: string; maxMp: string;
+    skillLevel: number;
+    str: number; dex: number; int_: number; luk: number;
+    pad: number; mad: number; pdd: number; mdd: number;
+    acc: number; eva: number; speed: number; jump: number;
+    maxHp: number; maxMp: number;
   }
 
   const editVisible = ref(false);
   const editTitle = ref('');
   const form = reactive({
     id: undefined as number | undefined,
-    setId: '' as string,
+    setId: undefined as number | undefined,
     setName: '',
-    completeCount: '0',
+    completeCount: 0,
     itemIds: '',
     enabled: 1,
-    sortOrder: '0',
+    sortOrder: 0,
     remark: '',
     tiersJson: '',
   });
@@ -348,15 +361,15 @@
 
   function emptyTier(): TierEdit {
     return {
-      requiredCount: '1', finalDamagePercent: '0', skillCascaders: [], skillLevel: '1',
-      str: '0', dex: '0', int_: '0', luk: '0', pad: '0', mad: '0', pdd: '0', mdd: '0',
-      acc: '0', eva: '0', speed: '0', jump: '0', maxHp: '0', maxMp: '0',
+      requiredCount: 1, finalDamagePercent: 0, skillCascaders: [], skillLevel: 1,
+      str: 0, dex: 0, int_: 0, luk: 0, pad: 0, mad: 0, pdd: 0, mdd: 0,
+      acc: 0, eva: 0, speed: 0, jump: 0, maxHp: 0, maxMp: 0,
     };
   }
 
   const maxCountExceeded = computed(() =>
     tiers.value.some((tt) => {
-      const rc = Number(tt.requiredCount);
+      const rc = Number(tt.requiredCount) || 0;
       const max = Number(form.completeCount) || 0;
       return rc > max;
     })
@@ -389,6 +402,23 @@
     return result;
   }
 
+  function mapTierToEdit(tt: SetItemTier): TierEdit {
+    const skillCascaders: any[][] = (tt.skills || [])
+      .map((s: any) => skillIdPathMap[String(s.skillId)])
+      .filter(Boolean) as any[][];
+    const skillLevel = tt.skills && tt.skills.length ? Number(tt.skills[0].level ?? 1) : 1;
+    return {
+      requiredCount: Number(tt.requiredCount ?? 1),
+      finalDamagePercent: Number(tt.finalDamagePercent || 0),
+      skillCascaders,
+      skillLevel,
+      str: Number(tt.str || 0), dex: Number(tt.dex || 0), int_: Number(tt.int_ || 0), luk: Number(tt.luk || 0),
+      pad: Number(tt.pad || 0), mad: Number(tt.mad || 0), pdd: Number(tt.pdd || 0), mdd: Number(tt.mdd || 0),
+      acc: Number(tt.acc || 0), eva: Number(tt.eva || 0), speed: Number(tt.speed || 0), jump: Number(tt.jump || 0),
+      maxHp: Number(tt.maxHp || 0), maxMp: Number(tt.maxMp || 0),
+    };
+  }
+
   async function fetchData() {
     loading.value = true;
     try {
@@ -403,12 +433,12 @@
     editTitle.value = t('setItem.button.create');
     await loadTrees();
     form.id = undefined;
-    form.setId = '';
+    form.setId = undefined;
     form.setName = '';
-    form.completeCount = '0';
+    form.completeCount = 0;
     form.itemIds = '';
     form.enabled = 1;
-    form.sortOrder = '0';
+    form.sortOrder = 0;
     form.remark = '';
     form.tiersJson = '';
     itemCascader.value = [];
@@ -424,32 +454,16 @@
     const res = await api.getById(record.id);
     const d = res.data;
     form.id = d.id;
-    form.setId = String(d.setId);
+    form.setId = d.setId;
     form.setName = d.setName || '';
-    form.completeCount = String(d.completeCount ?? 0);
+    form.completeCount = Number(d.completeCount ?? 0);
     form.itemIds = d.itemIds || '';
     form.enabled = d.enabled ?? 1;
-    form.sortOrder = String(d.sortOrder ?? 0);
+    form.sortOrder = Number(d.sortOrder ?? 0);
     form.remark = d.remark || '';
     form.tiersJson = d.tiersJson || '';
     const parsed: SetItemTier[] = JSON.parse(d.tiersJson || '[]');
-    tiers.value = parsed.map((tt) => {
-      const skillCascaders: any[][] = (tt.skills || [])
-        .map((s: any) => skillIdPathMap[String(s.skillId)])
-        .filter(Boolean) as any[][];
-      const skillLevel = (tt.skills && tt.skills.length) ? String(tt.skills[0].level ?? 1) : '1';
-      return {
-        requiredCount: String(tt.requiredCount ?? 1),
-        finalDamagePercent: String(tt.finalDamagePercent || 0),
-        skillCascaders,
-        skillLevel,
-        str: String(tt.str || 0), dex: String(tt.dex || 0), int_: String(tt.int_ || 0), luk: String(tt.luk || 0),
-        pad: String(tt.pad || 0), mad: String(tt.mad || 0), pdd: String(tt.pdd || 0), mdd: String(tt.mdd || 0),
-        acc: String(tt.acc || 0), eva: String(tt.eva || 0), speed: String(tt.speed || 0), jump: String(tt.jump || 0),
-        maxHp: String(tt.maxHp || 0), maxMp: String(tt.maxMp || 0),
-      };
-    });
-    if (tiers.value.length === 0) tiers.value = [emptyTier()];
+    tiers.value = parsed.length ? parsed.map(mapTierToEdit) : [emptyTier()];
     itemCascader.value = (d.itemIds || '')
       .split(',')
       .map((s: string) => s.trim())
@@ -479,30 +493,14 @@
         parseFillMsg.value = '';
       }
       const s = list[0];
-      form.setId = String(s.setId);
+      form.setId = s.setId;
       form.setName = s.setName || '';
-      form.completeCount = String(s.completeCount ?? 0);
+      form.completeCount = Number(s.completeCount ?? 0);
       form.itemIds = (s.itemIds || []).join(',');
       itemCascader.value = (s.itemIds || [])
         .map((id) => itemIdPathMap[String(id)])
         .filter(Boolean) as any[][];
-      tiers.value = (s.tiers || []).map((tt) => {
-        const skillCascaders: any[][] = (tt.skills || [])
-          .map((sk: any) => skillIdPathMap[String(sk.skillId)])
-          .filter(Boolean) as any[][];
-        const skillLevel = (tt.skills && tt.skills.length) ? String(tt.skills[0].level ?? 1) : '1';
-        return {
-          requiredCount: String(tt.requiredCount ?? 1),
-          finalDamagePercent: String(tt.finalDamagePercent || 0),
-          skillCascaders,
-          skillLevel,
-          str: String(tt.str || 0), dex: String(tt.dex || 0), int_: String(tt.int_ || 0), luk: String(tt.luk || 0),
-          pad: String(tt.pad || 0), mad: String(tt.mad || 0), pdd: String(tt.pdd || 0), mdd: String(tt.mdd || 0),
-          acc: String(tt.acc || 0), eva: String(tt.eva || 0), speed: String(tt.speed || 0), jump: String(tt.jump || 0),
-          maxHp: String(tt.maxHp || 0), maxMp: String(tt.maxMp || 0),
-        };
-      });
-      if (tiers.value.length === 0) tiers.value = [emptyTier()];
+      tiers.value = (s.tiers || []).length ? (s.tiers as SetItemTier[]).map(mapTierToEdit) : [emptyTier()];
       Message.success(t('setItem.message.parseFilled'));
     } catch (e: any) {
       Message.error(e?.response?.data?.message || '解析失败');
@@ -517,7 +515,7 @@
     tiers.value.splice(idx, 1);
   }
 
-  // 需求2：根据当前套装配置一键生成中文备注文案
+  // 根据当前套装配置一键生成中文备注文案
   function generateRemark() {
     const attrDefs: [keyof TierEdit, string][] = [
       ['str', t('setItem.tier.str')], ['dex', t('setItem.tier.dex')],
@@ -559,13 +557,13 @@
   }
 
   async function saveForm() {
-    if (!form.setId || form.setId.trim() === '') {
+    if (form.setId === undefined || form.setId === null) {
       Message.error('setId required');
-      return;
+      return false;
     }
     if (maxCountExceeded.value) {
       Message.error(t('setItem.message.maxCountExceed'));
-      return;
+      return false;
     }
     const tierPayload: SetItemTier[] = tiers.value.map((tt) => ({
       requiredCount: Number(tt.requiredCount) || 0,
@@ -591,6 +589,7 @@
     Message.success(t('setItem.message.saved'));
     editVisible.value = false;
     fetchData();
+    return true;
   }
 
   async function doDelete(record: any) {
@@ -664,7 +663,7 @@
   async function doImport() {
     if (!importXml.value.trim()) {
       Message.error('XML empty');
-      return;
+      return false;
     }
     const res = await api.importConfirm({ xml: importXml.value, overwrite: overwrite.value });
     const warnings: string[] = res.data || [];
@@ -675,6 +674,7 @@
     }
     importVisible.value = false;
     fetchData();
+    return true;
   }
 
   fetchData();
@@ -693,7 +693,6 @@
     padding: 8px;
     margin-bottom: 8px;
   }
-  /* 需求4：多行内容完整显示、自动换行 */
   .wrap-text {
     white-space: pre-wrap;
     word-break: break-all;
