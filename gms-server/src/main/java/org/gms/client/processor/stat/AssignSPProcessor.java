@@ -31,7 +31,6 @@ import org.gms.client.autoban.AutobanFactory;
 import org.gms.constants.game.GameConstants;
 import org.gms.constants.skills.Aran;
 import org.gms.manager.ServerManager;
-import org.gms.service.HyperSkillService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.gms.util.PacketCreator;
@@ -46,10 +45,6 @@ public class AssignSPProcessor {
         if (skillid == Aran.HIDDEN_FULL_DOUBLE || skillid == Aran.HIDDEN_FULL_TRIPLE || skillid == Aran.HIDDEN_OVER_DOUBLE || skillid == Aran.HIDDEN_OVER_TRIPLE) {
             c.sendPacket(PacketCreator.enableActions());
             return false;
-        }
-
-        if (HyperSkillService.isHyperSkill(skillid)) {
-            return true;
         }
 
         Character player = c.getPlayer();
@@ -68,12 +63,6 @@ public class AssignSPProcessor {
         c.lockClient();
         try {
             if (!canSPAssign(c, skillid)) {
-                return;
-            }
-
-            if (HyperSkillService.isHyperSkill(skillid)) {
-                HyperSkillService hyperSkillService = ServerManager.getApplicationContext().getBean(HyperSkillService.class);
-                hyperSkillService.assignPoint(c.getPlayer(), skillid);
                 return;
             }
 

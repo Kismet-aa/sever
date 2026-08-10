@@ -392,7 +392,6 @@ public class CommandsExecutor {
         addCommand("setgmlevel", 6, SetGmLevelCommand.class);
         addCommand("warpworld", 6, WarpWorldCommand.class);
         addCommand("saveall", 6, SaveAllCommand.class);
-        addCommand("hyperpoints", 6, HyperPointsCommand.class);
         addCommand("dcall", 6, DCAllCommand.class);
         addCommand("mapplayers", 6, MapPlayersCommand.class);
         addCommand("getacc", 6, GetAccCommand.class);

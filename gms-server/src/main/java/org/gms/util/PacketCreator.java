@@ -5989,40 +5989,6 @@ public class PacketCreator {
         return p;
     }
 
-    public static Packet hyperSkillPoints(int points, Character player) {
-        OutPacket p = OutPacket.create(SendOpcode.HYPER_SKILL);
-        p.writeByte(1);
-        p.writeInt(points);
-        if (player != null) {
-            int hyperSkillCount = 0;
-            for (int skillId : new int[]{
-                    org.gms.constants.skills.Beginner.SUPER_SAIYAN,
-                    org.gms.constants.skills.Noblesse.SUPER_SAIYAN,
-                    org.gms.constants.skills.Hermit.KAMEHAMEHA
-            }) {
-                if (org.gms.service.HyperSkillService.isHyperSkill(skillId)) {
-                    hyperSkillCount++;
-                }
-            }
-            p.writeByte(hyperSkillCount);
-            for (int skillId : new int[]{
-                    org.gms.constants.skills.Beginner.SUPER_SAIYAN,
-                    org.gms.constants.skills.Noblesse.SUPER_SAIYAN,
-                    org.gms.constants.skills.Hermit.KAMEHAMEHA
-            }) {
-                if (org.gms.service.HyperSkillService.isHyperSkill(skillId)) {
-                    org.gms.client.Skill skill = org.gms.client.SkillFactory.getSkill(skillId);
-                    p.writeInt(skillId);
-                    p.writeByte(player.getSkillLevel(skill));
-                    p.writeByte(player.getMasterLevel(skill));
-                }
-            }
-        } else {
-            p.writeByte(0);
-        }
-        return p;
-    }
-
     public static Packet showOXQuiz(int questionSet, int questionId, boolean askQuestion) {
         OutPacket p = OutPacket.create(SendOpcode.OX_QUIZ);
         p.writeByte(askQuestion ? 1 : 0);

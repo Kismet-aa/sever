@@ -369,7 +369,6 @@ public enum SendOpcode implements Opcode {
     BEAUTY_RESULT(0x174), // 美容沙龙结果
     SET_ITEM_FINAL_DAMAGE_BONUS(0x175), // 套装最终伤害%+伤害皮肤（客户端渲染用）
     SET_ITEM_SKILL_BONUS(0x176), // 套装技能加成（客户端技能窗展示用）
-    HYPER_SKILL(0x3715), // 超级技能
     USERINFOEX_RESULT(0x3716), // 其他玩家装备完整属性（含戒5/戒6，供客户端查看界面显示）
     EQUIP_VIEW_STATE(0x3718), // 登录/切换开关时下发"是否允许他人查看装备属性"状态（客户端初始化勾选框）
     ;

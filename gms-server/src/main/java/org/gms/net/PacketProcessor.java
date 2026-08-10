@@ -321,7 +321,6 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.SET_ITEM_BONUS_REQUEST, new SetItemBonusRequestHandler());
         registerHandler(RecvOpcode.DAMAGE_SKIN_APPLY, new DamageSkinApplyHandler());
         registerHandler(RecvOpcode.DAMAGE_SKIN_PURCHASE, new DamageSkinPurchaseHandler());
-        registerHandler(RecvOpcode.HYPER_SKILL, new HyperSkillHandler());
         registerHandler(RecvOpcode.USERINFOEX_REQUEST, new UserInfoExRequestHandler());
         registerHandler(RecvOpcode.EQUIP_VIEW_TOGGLE, new EquipViewToggleHandler());
     }

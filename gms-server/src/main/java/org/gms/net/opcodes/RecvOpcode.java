@@ -212,7 +212,6 @@ public enum RecvOpcode implements Opcode {
     SET_ITEM_BONUS_REQUEST(0x177), // 套装加成按需拉取请求（客户端悬停/绘制套装框时发送 setId）
     DAMAGE_SKIN_APPLY(0x110), // 伤害皮肤装备
     DAMAGE_SKIN_PURCHASE(0x111), // 伤害皮肤购买
-    HYPER_SKILL(0x3715), // 超级技能
     USERINFOEX_REQUEST(0x3716), // 客户端悬停其他玩家装备时请求完整属性（含戒5/戒6）
     EQUIP_VIEW_TOGGLE(0x3717), // 切换"是否允许其他玩家查看装备属性"开关
     ;

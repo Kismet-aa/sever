@@ -57,7 +57,6 @@ import org.gms.net.server.world.PartyOperation;
 import org.gms.net.server.world.World;
 import org.gms.server.DailyCheckinRewards;
 import org.gms.service.HpMpAlertService;
-import org.gms.service.HyperSkillService;
 import org.gms.util.I18nUtil;
 import org.gms.util.packets.WeddingPackets;
 import org.slf4j.Logger;
@@ -493,11 +492,6 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
                 // 伤害皮肤：登录时推送目录与背包（与每日签到同为 newcomer 时推送）
                 player.sendPacket(PacketCreator.damageSkinCatalog());
                 player.sendPacket(PacketCreator.damageSkinInventory(player));
-
-                // Hyper Skill：登录时初始化技能并同步点数
-                HyperSkillService hyperSkillService = ServerManager.getApplicationContext().getBean(HyperSkillService.class);
-                hyperSkillService.ensureSkills(player);
-                hyperSkillService.syncPoints(player);
             }
         } catch (Exception e) {
             e.printStackTrace();
