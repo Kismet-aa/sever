@@ -25,11 +25,11 @@
         <a-tag :color="status.published ? 'green' : 'red'">
           {{ status.published ? '已上架' : '未上架' }}
         </a-tag>
-        <span class="status-text">已配置奖励：{{ status.configuredDays }} / 28 天</span>
+        <span class="status-text">已配置奖励：{{ status.configuredDays ?? 0 }} / 28 天</span>
         <a-button
           v-if="!status.published"
           type="primary"
-          :disabled="status.configuredDays < 28"
+          :disabled="(status.configuredDays ?? 0) < 28"
           @click="openPublish"
         >
           上架 / 确认发布
@@ -37,7 +37,7 @@
         <a-button v-else status="warning" :loading="publishing" @click="doUnpublish">
           下架
         </a-button>
-        <a-tooltip v-if="status.configuredDays < 28" content="请先在「奖励配置」中配齐全部 28 天奖励，才能上架">
+        <a-tooltip v-if="(status.configuredDays ?? 0) < 28" content="请先在「奖励配置」中配齐全部 28 天奖励，才能上架">
           <icon-exclamation-circle />
         </a-tooltip>
       </a-space>

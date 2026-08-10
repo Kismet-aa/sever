@@ -383,8 +383,9 @@
     }
   }
 
-  function onItemCascaderChange(paths: any[][]) {
-    form.itemIds = (paths || []).map((p) => p[p.length - 1]).join(',');
+  function onItemCascaderChange(value: unknown) {
+    const paths = (value as any[][] | undefined) || [];
+    form.itemIds = paths.map((p) => p[p.length - 1]).join(',');
   }
 
   function buildSkills(tier: TierEdit): SetItemSkill[] {

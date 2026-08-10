@@ -136,9 +136,8 @@
     timeRange.value = [];
     doSearch();
   };
-  const onPageChange = (p: { current: number; pageSize: number }) => {
-    query.page = p.current;
-    query.size = p.pageSize;
+  const onPageChange = (page: number) => {
+    query.page = page;
     loadLogs();
   };
 

@@ -33,7 +33,7 @@
               :filter-option="false"
               placeholder="输入ID或名称搜索"
               @search="onItemSearch"
-              @change="(val) => onItemPicked(record, val)"
+              @change="(val) => onItemPicked(record, Number(val))"
             >
               <template #option="{ data }">
                 <div class="item-opt">
@@ -50,10 +50,10 @@
           <template #cell="{ record }">
             <img
               v-if="record.itemId"
-              :src="getIconUrl('item', record.itemId)"
+              :src="getIconUrl('item', Number(record.itemId ?? 0))"
               class="cell-icon"
               alt=""
-              @error="(e) => (e.target.style.display = 'none')"
+              @error="(e: Event) => { const el = e.target as HTMLImageElement | null; if (el) el.style.display = 'none'; }"
             />
             <span v-else>-</span>
           </template>
@@ -134,7 +134,13 @@
   };
   defineExpose({ initForm });
 
-  const tableData = ref<DailyCheckinGrantState[]>([]);
+  interface GrantRow extends DailyCheckinGrantState {
+    index?: number;
+    day?: number;
+    cycle?: number;
+  }
+
+  const tableData = ref<GrantRow[]>([]);
   const itemOptions = ref<any[]>([]);
   const itemInfoMap = ref<Record<number, ItemSearchState>>({});
 
@@ -174,8 +180,8 @@
     }
   };
 
-  const onItemPicked = async (record: DailyCheckinGrantState, val: number) => {
-    const info = await fetchItemInfo(val);
+  const onItemPicked = async (record: GrantRow, val: number | string) => {
+    const info = await fetchItemInfo(Number(val));
     if (info) itemInfoMap.value[record.id as number] = info;
   };
 
@@ -221,7 +227,7 @@
     tableData.value.forEach((r, i) => (r.index = i + 1));
   };
 
-  const saveClick = async (data: DailyCheckinGrantState) => {
+  const saveClick = async (data: GrantRow) => {
     if (data.itemId == null) {
       Message.error('物品ID不能为空');
       return;
@@ -258,7 +264,7 @@
     }
   };
 
-  const deleteClick = async (data: DailyCheckinGrantState) => {
+  const deleteClick = async (data: GrantRow) => {
     if (data.id != null && data.id < 0) {
       tableData.value = tableData.value.filter((r) => r.id !== data.id);
       return;
