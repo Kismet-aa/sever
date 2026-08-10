@@ -43,6 +43,7 @@ import org.gms.constants.id.MobId;
 import org.gms.constants.inventory.ItemConstants;
 import org.gms.constants.net.ServerConstants;
 import org.gms.constants.skills.*;
+import org.gms.constants.string.ExtendKey;
 import org.gms.constants.string.ExtendType;
 import org.gms.dao.entity.*;
 import org.gms.exception.NotEnabledException;
@@ -83,6 +84,7 @@ import org.gms.server.partyquest.MonsterCarnival;
 import org.gms.server.partyquest.MonsterCarnivalParty;
 import org.gms.server.partyquest.PartyQuest;
 import org.gms.server.quest.Quest;
+import org.gms.server.quest.medal.DynamicHairMedal;
 import org.gms.service.*;
 import org.gms.util.*;
 import org.gms.util.packets.WeddingPackets;
@@ -100,6 +102,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
@@ -147,7 +150,6 @@ public class Character extends AbstractCharacterObject {
     @Setter
     @Getter
     private int gender;
-    @Setter
     @Getter
     private int hair;
     @Setter
@@ -425,6 +427,30 @@ public class Character extends AbstractCharacterObject {
     @Getter
     private final Set<Integer> disabledPartySearchInvites = new LinkedHashSet<>();
     private long portaldelay = 0;
+    // 记录最近一次“瞬移类位移”发生时间（单调时钟纳秒，用于短时间内的距离检测防误判）
+    private volatile long lastTeleportLikeMoveTime = 0;
+    // 传送距离误判修正上下文：用于“传送前坐标 + 当前坐标”双坐标校验
+    private static final long TELEPORT_DISTANCE_CONTEXT_EXPIRE_NS = MILLISECONDS.toNanos(1200L); // 保护窗口，过长会增加可利用面
+    private static final byte TELEPORT_DISTANCE_CONTEXT_MAX_ATTACK_CHECKS = 2; // 最多保护 2 次攻击包
+    private static final double TELEPORT_DISTANCE_CONTEXT_MIN_SHIFT_SQ = 1600.0; // 至少 40px 位移才建立上下文
+    private Point teleportBeforePos = null; // 传送前服务端坐标（用于双坐标距离复核）
+    private Point teleportAfterPos = null; // 传送后服务端坐标（用于确认确实发生了传送位移）
+    private int teleportContextMapId = MapId.NONE; // 传送上下文所属地图，跨图后自动失效
+    private long teleportContextExpireTime = 0L; // 传送上下文过期时间戳（单调时钟纳秒）
+    private byte teleportContextRemainingChecks = 0; // 传送上下文剩余可用攻击校验次数
+    // 宠物拾取传送补偿：内传送门后记录传送前玩家坐标，用于宠物旧位置物品捡取防误判
+    private Point petLootTeleportBeforePos = null;
+    private long petLootTeleportBeforePosTime = 0;
+    private static final long PET_LOOT_TELEPORT_CONTEXT_EXPIRE_NS = MILLISECONDS.toNanos(1500L);
+    // 普通移动距离误判修正上下文：只覆盖“移动包后紧跟攻击包”的极短时间窗
+    private static final long MOVEMENT_DISTANCE_CONTEXT_EXPIRE_NS = MILLISECONDS.toNanos(350L);
+    private static final byte MOVEMENT_DISTANCE_CONTEXT_MAX_ATTACK_CHECKS = 1;
+    private static final double MOVEMENT_DISTANCE_CONTEXT_MIN_SHIFT_SQ = 400.0; // 至少 20px 位移才建立上下文
+    private Point movementBeforePos = null;
+    private Point movementAfterPos = null;
+    private int movementContextMapId = MapId.NONE;
+    private long movementContextExpireTime = 0L;
+    private byte movementContextRemainingChecks = 0;
     @Getter
     @Setter
     private long lastCombo = 0;
@@ -541,13 +567,31 @@ public class Character extends AbstractCharacterObject {
     private static final AccountService accountService = ServerManager.getApplicationContext().getBean(AccountService.class);
     private static final HpMpAlertService hpMpAlertService = ServerManager.getApplicationContext().getBean(HpMpAlertService.class);
     private static final InventoryService inventoryService = ServerManager.getApplicationContext().getBean(InventoryService.class);
+
+    /** 各技能原始时间戳，仅被 >= MIN_INTERVAL 的正常包更新，暴发包透明通过 */
+    private final ConcurrentHashMap<Integer, Long> normalAttackTimes = new ConcurrentHashMap<>();
+
     /**
-     * 最后攻击时间
-     * 用来校验攻击速度是否过快
+     * 获取指定技能距上次攻击的间隔毫秒数，并更新最后攻击时间。
+     * 间隔 < MIN_INTERVAL 时不更新时间戳，视为网络抖动透明跳过。
+     * 首次调用或时钟回退时返回 Long.MAX_VALUE，本次不参与间隔判定。
      */
-    @Setter
-    @Getter
-    private long lastAttackTime = 0;
+    public long getAttackInterval(int skillId, long now) {
+        AtomicLong intervalRef = new AtomicLong(Long.MAX_VALUE);
+        normalAttackTimes.compute(skillId, (ignored, prevTime) -> {
+            long prev = prevTime != null ? prevTime : 0L;
+            if (prev > 0L && now > prev) {
+                intervalRef.set(now - prev);
+            }
+            long interval = intervalRef.get();
+            if (interval != Long.MAX_VALUE && interval < MIN_INTERVAL) {
+                return prev;
+            }
+            return Math.max(prev, now);
+        });
+        return intervalRef.get();
+    }
+
     private Character() {
         super.setListener(new CharacterListener(this));
         useCS = false;
@@ -573,6 +617,12 @@ public class Character extends AbstractCharacterObject {
 
     public Job getJobStyle(byte opt) {
         return Job.getJobStyleInternal(this.getJob().getId(), opt);
+    }
+
+    public void setHair(int hair) {
+        int oldHair = this.hair;
+        this.hair = hair;
+        DynamicHairMedal.onHairChanged(this, oldHair, hair);
     }
 
     public Job getJobStyle() {
@@ -1758,6 +1808,8 @@ public class Character extends AbstractCharacterObject {
         if (getMap(to.getId(), true) == null) return; //判断地图不存在则直接返回并发送提示消息。
 
         this.mapTransitioning.set(true);
+        // 显式清空“传送距离校验上下文”，避免跨图后旧上下文残留
+        clearTeleportDistanceContext();
 
         this.unregisterChairBuff();
         this.clearBanishPlayerData();
@@ -2027,9 +2079,20 @@ public class Character extends AbstractCharacterObject {
         }
 
         if (ob instanceof MapItem mapitem) {
-            if (System.currentTimeMillis() - mapitem.getDropTime() < 400 || !mapitem.canBePickedBy(this)) {
+            if (System.currentTimeMillis() - mapitem.getDropTime() < 400) {
                 enableActions();
                 return;
+            }
+
+            // canBePickedBy 读/写 owner 字段,必须持 itemLock
+            mapitem.lockItem();
+            try {
+                if (!mapitem.canBePickedBy(this)) {
+                    enableActions();
+                    return;
+                }
+            } finally {
+                mapitem.unlockItem();
             }
 
             List<Character> mpcs = new LinkedList<>();
@@ -2874,6 +2937,10 @@ public class Character extends AbstractCharacterObject {
                                 }
 
                                 if (ItemConstants.isExpirablePet(item.getItemId())) {
+                                    if (item.getPetId() > -1) {
+                                        // 宠物道具真正过期销毁时，同时清理 pets/petignores，避免数据库残留孤儿数据。
+                                        Pet.deleteFromDb(this, item.getPetId());
+                                    }
                                     sendPacket(PacketCreator.itemExpired(item.getItemId()));
                                     toberemove.add(item);
                                 } else {
@@ -4386,8 +4453,10 @@ public class Character extends AbstractCharacterObject {
     }
 
     public List<Ring> getCrushRings() {
-        Collections.sort(crushRings);
-        return crushRings;
+        synchronized (crushRings) {
+            Collections.sort(crushRings);
+            return new ArrayList<>(crushRings);
+        }
     }
 
     public Collection<Door> getDoors() {
@@ -4496,6 +4565,82 @@ public class Character extends AbstractCharacterObject {
         chrLock.lock();
         try {
             excluded.get(petId).add(x);
+        } finally {
+            chrLock.unlock();
+        }
+    }
+
+    /**
+     * 统一从数据库加载单只宠物的过滤配置，确保召唤时内存状态与数据库保持一致。
+     */
+    public void loadPetExcludedItems(int petId) {
+        List<Integer> excludedItemIds = inventoryService.getPetIgnoreByPetId(petId).stream()
+                .map(PetignoresDO::getItemid)
+                .filter(Objects::nonNull)
+                .toList();
+        replacePetExcludedItemsInMemory(petId, excludedItemIds);
+    }
+
+    /**
+     * 客户端提交过滤设置时，直接按差异增量更新数据库，避免角色保存时再做危险的全量删写。
+     */
+    public void updatePetExcludedItems(int petId, Set<Integer> newExcludedItems) {
+        Set<Integer> currentExcludedItems = getExcludedForPet(petId);
+        Set<Integer> normalizedExcludedItems = new LinkedHashSet<>(newExcludedItems);
+
+        Set<Integer> toAdd = new LinkedHashSet<>(normalizedExcludedItems);
+        toAdd.removeAll(currentExcludedItems);
+
+        Set<Integer> toRemove = new LinkedHashSet<>(currentExcludedItems);
+        toRemove.removeAll(normalizedExcludedItems);
+
+        inventoryService.addPetIgnoreItems(petId, toAdd);
+        inventoryService.removePetIgnoreItems(petId, toRemove);
+        replacePetExcludedItemsInMemory(petId, normalizedExcludedItems);
+    }
+
+    /**
+     * 宠物被永久删除时同步清理数据库和角色内存中的过滤配置，避免残留脏数据。
+     */
+    public void deletePetExcludedData(int petId) {
+        inventoryService.deletePetData(petId);
+        removeExcluded(petId);
+    }
+
+    public Set<Integer> getExcludedForPet(int petId) {
+        chrLock.lock();
+        try {
+            Set<Integer> petExcludedItems = excluded.get(petId);
+            if (petExcludedItems == null) {
+                return Collections.emptySet();
+            }
+            return Collections.unmodifiableSet(new LinkedHashSet<>(petExcludedItems));
+        } finally {
+            chrLock.unlock();
+        }
+    }
+
+    private void replacePetExcludedItemsInMemory(int petId, Collection<Integer> itemIds) {
+        chrLock.lock();
+        try {
+            excluded.remove(petId);
+            if (itemIds != null && !itemIds.isEmpty()) {
+                LinkedHashSet<Integer> normalizedItems = itemIds.stream()
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toCollection(LinkedHashSet::new));
+                if (!normalizedItems.isEmpty()) {
+                    excluded.put(petId, normalizedItems);
+                }
+            }
+        } finally {
+            chrLock.unlock();
+        }
+    }
+
+    private void removeExcluded(int petId) {
+        chrLock.lock();
+        try {
+            excluded.remove(petId);
         } finally {
             chrLock.unlock();
         }
@@ -4885,8 +5030,10 @@ public class Character extends AbstractCharacterObject {
     }
 
     public List<Ring> getFriendshipRings() {
-        Collections.sort(friendshipRings);
-        return friendshipRings;
+        synchronized (friendshipRings) {
+            Collections.sort(friendshipRings);
+            return new ArrayList<>(friendshipRings);
+        }
     }
 
     public boolean isMale() {
@@ -5349,6 +5496,11 @@ public class Character extends AbstractCharacterObject {
             return;
         }
 
+        if (merchant.isOwner(this) && !merchant.isPublished()) {
+            merchant.closeOwnerMerchant(this);
+            return;
+        }
+
         if (closeMerchant) {
             if (merchant.isOwner(this) && merchant.getItems().isEmpty()) {
                 merchant.forceClose();
@@ -5434,6 +5586,55 @@ public class Character extends AbstractCharacterObject {
         } finally {
             petLock.unlock();
         }
+    }
+
+    public int getPetEquipItemId(byte petIndex) {
+        if (!ItemConstants.isValidPetIndex(petIndex)) {
+            return 0;
+        }
+
+        Item petEqp = getInventory(InventoryType.EQUIPPED).getItem(ItemConstants.PET_EQUIP_SLOTS.get(petIndex).equip());
+        return petEqp == null ? 0 : petEqp.getItemId();
+    }
+
+    public boolean hasPetNameTag(byte petIndex) {
+        if (!ItemConstants.isValidPetIndex(petIndex)) {
+            return false;
+        }
+
+        return getInventory(InventoryType.EQUIPPED).getItem(ItemConstants.PET_EQUIP_SLOTS.get(petIndex).nameTag()) != null;
+    }
+
+    public boolean hasPetChatballoon(byte petIndex) {
+        if (!ItemConstants.isValidPetIndex(petIndex)) {
+            return false;
+        }
+
+        return getInventory(InventoryType.EQUIPPED).getItem(ItemConstants.PET_EQUIP_SLOTS.get(petIndex).chatBalloon()) != null;
+    }
+
+    public boolean isEquippedMesoMagnet(byte petIndex) {
+        if (!ItemConstants.isValidPetIndex(petIndex)) {
+            return false;
+        }
+
+        return getInventory(InventoryType.EQUIPPED).getItem(ItemConstants.PET_EQUIP_SLOTS.get(petIndex).mesoMagnet()) != null;
+    }
+
+    public boolean isEquippedItemPouch(byte petIndex) {
+        if (!ItemConstants.isValidPetIndex(petIndex)) {
+            return false;
+        }
+
+        return getInventory(InventoryType.EQUIPPED).getItem(ItemConstants.PET_EQUIP_SLOTS.get(petIndex).itemPouch()) != null;
+    }
+
+    public boolean isEquippedPetItemIgnore(byte petIndex) {
+        if (!ItemConstants.isValidPetIndex(petIndex)) {
+            return false;
+        }
+
+        return getInventory(InventoryType.EQUIPPED).getItem(ItemConstants.PET_EQUIP_SLOTS.get(petIndex).itemIgnore()) != null;
     }
 
     public final byte getQuestStatus(final int quest) {
@@ -6522,9 +6723,13 @@ public class Character extends AbstractCharacterObject {
         if (ItemId.isWeddingRing(ringItemId)) {
             this.marriageRing = ring;
         } else if (ring.getItemId() > 1112012) {
-            this.friendshipRings.add(ring);
+            synchronized (friendshipRings) {
+                this.friendshipRings.add(ring);
+            }
         } else {
-            this.crushRings.add(ring);
+            synchronized (crushRings) {
+                this.crushRings.add(ring);
+            }
         }
     }
 
@@ -6741,8 +6946,8 @@ public class Character extends AbstractCharacterObject {
                     Pet pet = item.getPet();
                     if (pet != null && pet.isSummoned()) {
                         chr.addPet(pet);
-                        chr.resetExcluded(item.getPetId());
-                        inventoryService.getPetIgnoreByPetId(item.getPetId()).forEach(petignoresDO -> chr.addExcluded(petignoresDO.getPetid(), petignoresDO.getItemid()));
+                        // 登录时对已召唤宠物统一走同一套过滤配置加载逻辑，避免后续入口行为不一致。
+                        chr.loadPetExcludedItems(item.getPetId());
                     }
                     continue;
                 }
@@ -7424,15 +7629,12 @@ public class Character extends AbstractCharacterObject {
     }
 
     public void receivePartyMemberHP() {
-        prtLock.lock();
-        try {
-            if (party != null) {
-                for (Character partychar : this.getPartyMembersOnSameMap()) {
-                    sendPacket(PacketCreator.updatePartyMemberHP(partychar.getId(), partychar.getHp(), partychar.getCurrentMaxHp()));
-                }
-            }
-        } finally {
-            prtLock.unlock();
+        // 不在此处包一层 prtLock:getPartyMembersOnSameMap 内部已持 prtLock 保护 party 引用。
+        // 若再包一层,会在持 prtLock 的同时对同图队友逐个取 getHp()(对方 statRlock),
+        // 与 updateLocalStats(本角色 statWlock 后再 updatePartyMemberHP 取 prtLock)形成
+        // 跨角色反向锁顺序,存在死锁窗口。
+        for (Character partychar : this.getPartyMembersOnSameMap()) {
+            sendPacket(PacketCreator.updatePartyMemberHP(partychar.getId(), partychar.getHp(), partychar.getCurrentMaxHp()));
         }
     }
 
@@ -7918,16 +8120,23 @@ public class Character extends AbstractCharacterObject {
         if (GameConfig.getServerBoolean("use_autosave")) {
             Runnable r = () -> saveCharToDB(true);
 
-            CharacterSaveService service = (CharacterSaveService) getWorldServer().getServiceAccess(WorldServices.SAVE_CHARACTER);
+            CharacterSaveService service = getCharacterSaveService();
             service.registerSaveCharacter(this.getId(), r);
         } else {
             saveCharToDB(true);
         }
     }
 
+    private CharacterSaveService getCharacterSaveService() {
+        return (CharacterSaveService) getWorldServer().getServiceAccess(WorldServices.SAVE_CHARACTER);
+    }
+
     //ItemFactory saveItems and monsterbook.saveCards are the most time consuming here.
     public synchronized void saveCharToDB(boolean notAutosave) {
         if (!loggedIn) {
+            // 如果已经退出登录，取消自动保存当前角色任务
+            CharacterSaveService service = getCharacterSaveService();
+            service.unregisterSaveCharacter(this.getId());
             return;
         }
 
@@ -8084,22 +8293,6 @@ public class Character extends AbstractCharacterObject {
                     pet.saveToDb();
                 }
 
-                for (Entry<Integer, Set<Integer>> es : getExcluded().entrySet()) {    // this set is already protected
-                    try (PreparedStatement psIgnore = con.prepareStatement("DELETE FROM petignores WHERE petid=?")) {
-                        psIgnore.setInt(1, es.getKey());
-                        psIgnore.executeUpdate();
-                    }
-
-                    try (PreparedStatement psIgnore = con.prepareStatement("INSERT INTO petignores (petid, itemid) VALUES (?, ?)")) {
-                        psIgnore.setInt(1, es.getKey());
-                        for (Integer x : es.getValue()) {
-                            psIgnore.setInt(2, x);
-                            psIgnore.addBatch();
-                        }
-                        psIgnore.executeBatch();
-                    }
-                }
-
                 // Key config
                 deleteWhereCharacterId(con, "DELETE FROM keymap WHERE characterid = ?");
                 try (PreparedStatement psKey = con.prepareStatement("INSERT INTO keymap (characterid, `key`, `type`, `action`) VALUES (?, ?, ?, ?)")) {
@@ -8240,17 +8433,17 @@ public class Character extends AbstractCharacterObject {
                 }
 
                 // Event stats
-                deleteWhereCharacterId(con, "DELETE FROM eventstats WHERE characterid = ?");
-                try (PreparedStatement psEvent = con.prepareStatement("INSERT INTO eventstats (characterid, name, info) VALUES (?, ?, ?)")) {
-                    psEvent.setInt(1, id);
-
-                    for (Map.Entry<String, Events> entry : events.entrySet()) {
-                        psEvent.setString(2, entry.getKey());
-                        psEvent.setInt(3, entry.getValue().getInfo());
-                        psEvent.addBatch();
+                if (events != null) {
+                    deleteWhereCharacterId(con, "DELETE FROM eventstats WHERE characterid = ?");
+                    try (PreparedStatement psEvent = con.prepareStatement("INSERT INTO eventstats (characterid, name, info) VALUES (?, ?, ?)")) {
+                        psEvent.setInt(1, id);
+                        for (Map.Entry<String, Events> entry : events.entrySet()) {
+                            psEvent.setString(2, entry.getKey());
+                            psEvent.setInt(3, entry.getValue().getInfo());
+                            psEvent.addBatch();
+                        }
+                        psEvent.executeBatch();
                     }
-
-                    psEvent.executeBatch();
                 }
 
                 deleteQuestProgressWhereCharacterId(con, id);
@@ -9475,6 +9668,202 @@ public class Character extends AbstractCharacterObject {
         return portaldelay;
     }
 
+    /**
+     * 标记一次瞬移类位移（例如树洞/传送动作）。
+     */
+    public void markTeleportLikeMove() {
+        this.lastTeleportLikeMoveTime = monotonicNow();
+    }
+
+    /**
+     * 标记一次瞬移类位移，并记录传送前后坐标用于后续攻击距离双坐标校验。
+     *
+     * <p>只在位移明显时建立上下文，避免普通小步移动误入传送保护逻辑。</p>
+     */
+    public synchronized void markTeleportLikeMove(Point beforePos, Point afterPos) {
+        long now = monotonicNow();
+        this.lastTeleportLikeMoveTime = now;
+
+        if (!shouldBuildTeleportDistanceContext(beforePos, afterPos)) {
+            clearTeleportDistanceContextLocked();
+            return;
+        }
+
+        this.teleportBeforePos = copyPoint(beforePos);
+        this.teleportAfterPos = copyPoint(afterPos);
+        this.teleportContextMapId = getMapId();
+        this.teleportContextExpireTime = now + TELEPORT_DISTANCE_CONTEXT_EXPIRE_NS;
+        this.teleportContextRemainingChecks = TELEPORT_DISTANCE_CONTEXT_MAX_ATTACK_CHECKS;
+    }
+
+    /**
+     * 记录一次普通移动前后坐标，用于极短时间窗内的攻击距离双坐标校验。
+     */
+    public synchronized void markRegularMove(Point beforePos, Point afterPos) {
+        long now = monotonicNow();
+        if (!shouldBuildMovementDistanceContext(beforePos, afterPos)) {
+            clearMovementDistanceContextLocked();
+            return;
+        }
+
+        this.movementBeforePos = copyPoint(beforePos);
+        this.movementAfterPos = copyPoint(afterPos);
+        this.movementContextMapId = getMapId();
+        this.movementContextExpireTime = now + MOVEMENT_DISTANCE_CONTEXT_EXPIRE_NS;
+        this.movementContextRemainingChecks = MOVEMENT_DISTANCE_CONTEXT_MAX_ATTACK_CHECKS;
+    }
+
+    /**
+     * 获取最近一次瞬移类位移时间戳（单调时钟纳秒）。
+     */
+    public long getLastTeleportLikeMoveTime() {
+        return lastTeleportLikeMoveTime;
+    }
+
+    /**
+     * 获取用于攻击距离校验的“传送前坐标”。
+     *
+     * <p>仅在上下文仍有效时返回，超时/跨图/次数耗尽会自动清理。</p>
+     */
+    public synchronized Point getTeleportBeforePositionForDistanceCheck() {
+        if (!isTeleportDistanceContextActiveLocked(monotonicNow())) {
+            clearTeleportDistanceContextLocked();
+            return null;
+        }
+        return copyPoint(teleportBeforePos);
+    }
+
+    /**
+     * 获取用于攻击距离校验的“普通移动前坐标”。
+     */
+    public synchronized Point getMovementBeforePositionForDistanceCheck() {
+        if (!isMovementDistanceContextActiveLocked(monotonicNow())) {
+            clearMovementDistanceContextLocked();
+            return null;
+        }
+        return copyPoint(movementBeforePos);
+    }
+
+    /**
+     * 记录传送前玩家坐标，供宠物拾取反作弊旧位置物品补偿使用。
+     * 每次内传送门触发时由 InnerPortalHandler 调用。
+     */
+    public void setPetLootTeleportBeforePos(Point pos) {
+        this.petLootTeleportBeforePos = pos;
+        this.petLootTeleportBeforePosTime = monotonicNow();
+    }
+
+    /**
+     * 获取宠物拾取补偿用的传送前坐标。
+     * 1.5s 内有效，超时自动失效，避免旧坐标残留下一次捡包误判。
+     */
+    public Point getPetLootTeleportBeforePos() {
+        if (petLootTeleportBeforePos == null) {
+            return null;
+        }
+        if (monotonicNow() - petLootTeleportBeforePosTime > PET_LOOT_TELEPORT_CONTEXT_EXPIRE_NS) {
+            petLootTeleportBeforePos = null;
+            return null;
+        }
+        return new Point(petLootTeleportBeforePos);
+    }
+
+    /**
+     * 消费一次传送距离保护校验次数（按攻击包维度消费）。
+     */
+    public synchronized void consumeTeleportDistanceCheckContext() {
+        if (!isTeleportDistanceContextActiveLocked(monotonicNow())) {
+            clearTeleportDistanceContextLocked();
+            return;
+        }
+
+        teleportContextRemainingChecks--;
+        if (teleportContextRemainingChecks <= 0) {
+            clearTeleportDistanceContextLocked();
+        }
+    }
+
+    /**
+     * 消费一次普通移动距离保护校验次数。
+     */
+    public synchronized void consumeMovementDistanceCheckContext() {
+        if (!isMovementDistanceContextActiveLocked(monotonicNow())) {
+            clearMovementDistanceContextLocked();
+            return;
+        }
+
+        movementContextRemainingChecks--;
+        if (movementContextRemainingChecks <= 0) {
+            clearMovementDistanceContextLocked();
+        }
+    }
+
+    /**
+     * 显式清空“传送距离校验上下文”。
+     *
+     * <p>用于跨图切换等关键状态变更点，确保不会携带旧地图上下文参与后续判定。</p>
+     */
+    public synchronized void clearTeleportDistanceContext() {
+        clearTeleportDistanceContextLocked();
+        clearMovementDistanceContextLocked();
+        lastTeleportLikeMoveTime = 0L;
+    }
+
+    private boolean isTeleportDistanceContextActiveLocked(long now) {
+        return teleportBeforePos != null
+                && teleportAfterPos != null
+                && teleportContextRemainingChecks > 0
+                && now <= teleportContextExpireTime
+                && teleportContextMapId == getMapId();
+    }
+
+    private boolean isMovementDistanceContextActiveLocked(long now) {
+        return movementBeforePos != null
+                && movementAfterPos != null
+                && movementContextRemainingChecks > 0
+                && now <= movementContextExpireTime
+                && movementContextMapId == getMapId();
+    }
+
+    private void clearTeleportDistanceContextLocked() {
+        teleportBeforePos = null;
+        teleportAfterPos = null;
+        teleportContextMapId = MapId.NONE;
+        teleportContextExpireTime = 0L;
+        teleportContextRemainingChecks = 0;
+    }
+
+    private void clearMovementDistanceContextLocked() {
+        movementBeforePos = null;
+        movementAfterPos = null;
+        movementContextMapId = MapId.NONE;
+        movementContextExpireTime = 0L;
+        movementContextRemainingChecks = 0;
+    }
+
+    /**
+     * 仅当传送前后坐标有效且位移幅度足够大时，才建立距离校验上下文。
+     */
+    private static boolean shouldBuildTeleportDistanceContext(Point beforePos, Point afterPos) {
+        return beforePos != null
+                && afterPos != null
+                && beforePos.distanceSq(afterPos) >= TELEPORT_DISTANCE_CONTEXT_MIN_SHIFT_SQ;
+    }
+
+    private static boolean shouldBuildMovementDistanceContext(Point beforePos, Point afterPos) {
+        return beforePos != null
+                && afterPos != null
+                && beforePos.distanceSq(afterPos) >= MOVEMENT_DISTANCE_CONTEXT_MIN_SHIFT_SQ;
+    }
+
+    private static Point copyPoint(Point pos) {
+        return pos == null ? null : new Point(pos);
+    }
+
+    private static long monotonicNow() {
+        return System.nanoTime();
+    }
+
     public void blockPortal(String scriptName) {
         if (!blockedPortals.contains(scriptName) && scriptName != null) {
             blockedPortals.add(scriptName);
@@ -9605,12 +9994,6 @@ public class Character extends AbstractCharacterObject {
 
         if (itemid == ItemId.PENDANT_OF_THE_SPIRIT) {
             this.equipPendantOfSpirit();
-        } else if (itemid == ItemId.MESO_MAGNET) {
-            equippedMesoMagnet = true;
-        } else if (itemid == ItemId.ITEM_POUCH) {
-            equippedItemPouch = true;
-        } else if (itemid == ItemId.ITEM_IGNORE) {
-            equippedPetItemIgnore = true;
         }
     }
 
@@ -9619,12 +10002,6 @@ public class Character extends AbstractCharacterObject {
 
         if (itemid == ItemId.PENDANT_OF_THE_SPIRIT) {
             this.unequipPendantOfSpirit();
-        } else if (itemid == ItemId.MESO_MAGNET) {
-            equippedMesoMagnet = false;
-        } else if (itemid == ItemId.ITEM_POUCH) {
-            equippedItemPouch = false;
-        } else if (itemid == ItemId.ITEM_IGNORE) {
-            equippedPetItemIgnore = false;
         }
     }
 
@@ -10205,6 +10582,7 @@ public class Character extends AbstractCharacterObject {
     /////////////////////////////////////////////////////////////////////////////////
     //module: 角色在线时间
     private int m_iCurrentOnlineTime = -1;//-1用于服务器重启时角色初始变量时间
+    private AtomicBoolean timeUpdating = new AtomicBoolean(false);
 
     public int getCurrentOnlineTime() {
         return this.m_iCurrentOnlineTime;
@@ -10215,8 +10593,11 @@ public class Character extends AbstractCharacterObject {
     }
 
     public void updateOnlineTime() {
+        if (m_iCurrentOnlineTime == -1) {
+            return;
+        }
         String strNewOnlineTime = String.valueOf(m_iCurrentOnlineTime);
-        getAbstractPlayerInteraction().saveOrUpdateAccountExtendValue("每日在线时间", strNewOnlineTime, true);
+        getAbstractPlayerInteraction().saveOrUpdateAccountExtendValue(ExtendKey.ONLINE_TIME.getKey(), strNewOnlineTime, true);
     }
 
     /**
@@ -10288,5 +10669,107 @@ public class Character extends AbstractCharacterObject {
     public void clearSkillFinalDamage() {
         this.skillFinalDamage = 0;
         recalcFinalDamageTotal();
+    }
+
+    // ==================== 攻击间隔滑动窗口（稳定度识别） ====================
+
+    /** 窗口大小：最近 N 次攻击间隔 */
+    public static final int WINDOW_SIZE = 10;
+    /** 变异系数阈值：CV < 此值判定为稳定高速 */
+    public static final double STABLE_CV = 0.3;
+    /** 网络抖动透明上限：< 此值的间隔不更新状态、不入窗口 */
+    public static final long MIN_INTERVAL = 50;
+    /** 平均阈值：窗口 avg >= 此值判定为正常频率 */
+    public static final long NORMAL_AVG = 250;
+    /** 窗口自动过期时间：60s 无写入自动重置 */
+    private static final long CLEANUP_MS = 60_000;
+
+    /** 各技能攻击间隔滑动窗口 */
+    private final ConcurrentHashMap<Integer, AttackWindow> skillWindows = new ConcurrentHashMap<>();
+
+    /** 全局最后攻击时间戳，只被正常主动技能更新 */
+    private volatile long globalAttackTime;
+
+    /** 滑动窗口判定结果 */
+    public enum SkillWindowResult {
+        PASS,          // 数据不足 / avg >= 250 → 正常
+        STABLE_HACK,   // avg < 250 且 CV < STABLE_CV → 稳定高速
+        BURST          // avg < 250 但 CV >= STABLE_CV → 网络暴发
+    }
+
+    /** 环形缓冲，保存最近 N 次攻击间隔，满后自动计算 avg + CV */
+    static final class AttackWindow {
+        private final long[] buf = new long[WINDOW_SIZE];
+        private int idx;
+        private int count;
+        private long lastPush;
+
+        AttackWindow() {
+            this.lastPush = System.currentTimeMillis();
+        }
+
+        synchronized void push(long interval) {
+            long now = System.currentTimeMillis();
+            if (now - lastPush > CLEANUP_MS) {
+                idx = 0;
+                count = 0;
+            }
+            buf[idx] = interval;
+            idx = (idx + 1) % WINDOW_SIZE;
+            if (count < WINDOW_SIZE) count++;
+            lastPush = now;
+        }
+
+        synchronized boolean isFull() {
+            return count == WINDOW_SIZE;
+        }
+
+        synchronized double avg() {
+            long sum = 0;
+            for (int i = 0; i < count; i++) sum += buf[i];
+            return (double) sum / count;
+        }
+
+        synchronized double stddev() {
+            double a = avg();
+            double sumSq = 0;
+            for (int i = 0; i < count; i++) {
+                double d = buf[i] - a;
+                sumSq += d * d;
+            }
+            return Math.sqrt(sumSq / count);
+        }
+    }
+
+    /**
+     * 推入间隔到滑动窗口，返回窗口判定结果。
+     * 窗口不满或 avg >= 250 返回 PASS；
+     * avg < 250 且 CV < STABLE_CV 返回 STABLE_HACK；
+     * avg < 250 但 CV >= STABLE_CV 返回 BURST。
+     */
+    public SkillWindowResult checkSkillWindow(int skillId, long interval) {
+        AttackWindow w = skillWindows.computeIfAbsent(skillId, k -> new AttackWindow());
+        w.push(interval);
+        if (!w.isFull()) return SkillWindowResult.PASS;
+        double avg = w.avg();
+        if (avg >= NORMAL_AVG) return SkillWindowResult.PASS;
+        double cv = w.stddev() / avg;
+        return cv < STABLE_CV ? SkillWindowResult.STABLE_HACK : SkillWindowResult.BURST;
+    }
+
+    /** 获取指定技能的滑动窗口（外部只读 avg / isFull），无则返回 null */
+    public AttackWindow getSkillWindow(int skillId) {
+        return skillWindows.get(skillId);
+    }
+
+    /** 获取全局攻击间隔。首次或未设时返回 Long.MAX_VALUE */
+    public long getGlobalInterval(long now) {
+        long last = globalAttackTime;
+        return last == 0 ? Long.MAX_VALUE : now - last;
+    }
+
+    /** 更新全局攻击时间戳，只被正常主动技能调用 */
+    public void updateGlobalTime(long now) {
+        globalAttackTime = now;
     }
 }

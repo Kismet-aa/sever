@@ -87,9 +87,10 @@
         </Logger>
 
         <!-- 降低 flyway 的日志级别 -->
-        <Logger name="org.flywaydb" level="ERROR">
+        <Logger name="org.flywaydb.core.internal.command.DbMigrate" level="INFO" additivity="false">
             <AppenderRef ref="Console"/>
         </Logger>
+        <Logger name="org.flywaydb" level="ERROR"/>
 
         <!-- 分类日志 Logger：additivity=false 仅写入自己的文件，不向 root 冒泡 -->
         <Logger name="org.gms.log.checkin" level="INFO" additivity="false">
