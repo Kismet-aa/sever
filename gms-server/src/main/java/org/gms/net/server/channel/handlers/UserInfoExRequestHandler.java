@@ -7,7 +7,10 @@ import org.gms.client.inventory.Item;
 import org.gms.client.inventory.InventoryType;
 import org.gms.net.AbstractPacketHandler;
 import org.gms.net.packet.InPacket;
+import org.gms.server.SetItemManager;
 import org.gms.util.PacketCreator;
+
+import java.util.Map;
 
 /**
  * RecvOpcode.USERINFOEX_REQUEST = 0x3716.
@@ -41,9 +44,12 @@ public final class UserInfoExRequestHandler extends AbstractPacketHandler {
             return;
         }
 
+        // 被查看玩家的套装件数（无论是否允许查看属性，套装件数都应下发，用于套装面板展示）
+        Map<Integer, Integer> setCounts = SetItemManager.getEquippedSetCounts(target);
+
         // 默认允许。关闭时只回全 0 属性（隐藏 scrolls/potential），不隐藏装备本身
         if (!target.isAllowViewEquip()) {
-            c.sendPacket(PacketCreator.userInfoExResult(charID, itemID, null));
+            c.sendPacket(PacketCreator.userInfoExResult(charID, itemID, null, setCounts));
             return;
         }
 
@@ -55,6 +61,6 @@ public final class UserInfoExRequestHandler extends AbstractPacketHandler {
                 break;
             }
         }
-        c.sendPacket(PacketCreator.userInfoExResult(charID, itemID, found));
+        c.sendPacket(PacketCreator.userInfoExResult(charID, itemID, found, setCounts));
     }
 }

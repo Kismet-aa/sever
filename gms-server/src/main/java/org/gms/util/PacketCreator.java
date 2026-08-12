@@ -687,6 +687,68 @@ public class PacketCreator {
     }
 
     /**
+     * 其他玩家单件装备属性（0x3716 type=1 USERINFOEX_RESULT），附带被查看玩家的套装件数块。
+     * 在 3 参版本基础上，于末尾追加套装件数块，供客户端「查看他人」时显示其真实套装件数：
+     *   int count; for each: int setId, int 已装备件数
+     * 与 3 参版本共存，不影响其它调用点。
+     */
+    public static Packet userInfoExResult(int charID, int itemID, Equip equip,
+                                          Map<Integer, Integer> setCounts) {
+        OutPacket p = OutPacket.create(SendOpcode.USERINFOEX_RESULT);
+        p.writeByte(1);                       // type=1（响应单件装备属性）
+        p.writeInt(charID);
+        p.writeInt(itemID);
+        if (equip == null) {
+            p.writeInt(0);                    // anvilItemID
+            p.writeShort(0);                  // STR
+            p.writeShort(0);                  // DEX
+            p.writeShort(0);                  // INT
+            p.writeShort(0);                  // LUK
+            p.writeShort(0);                  // MaxHP
+            p.writeShort(0);                  // MaxMP
+            p.writeShort(0);                  // PAD
+            p.writeShort(0);                  // MAD
+            p.writeShort(0);                  // PDD
+            p.writeShort(0);                  // MDD
+            p.writeShort(0);                  // ACC
+            p.writeShort(0);                  // EVA
+            p.writeShort(0);                  // Craft
+            p.writeShort(0);                  // Speed
+            p.writeShort(0);                  // Jump
+            p.writeByte(0);                   // RUC
+        } else {
+            p.writeInt(0);                    // anvilItemID（gms 服务端无该字段，暂填 0）
+            p.writeShort(equip.getStr());
+            p.writeShort(equip.getDex());
+            p.writeShort(equip.getInt());
+            p.writeShort(equip.getLuk());
+            p.writeShort(equip.getHp());
+            p.writeShort(equip.getMp());
+            p.writeShort(equip.getWatk());
+            p.writeShort(equip.getMatk());
+            p.writeShort(equip.getWdef());
+            p.writeShort(equip.getMdef());
+            p.writeShort(equip.getAcc());
+            p.writeShort(equip.getAvoid());
+            p.writeShort(equip.getHands());
+            p.writeShort(equip.getSpeed());
+            p.writeShort(equip.getJump());
+            p.writeByte(equip.getUpgradeSlots());
+        }
+        // 被查看玩家的套装件数块（客户端用于查看他人时显示其真实套装件数）
+        if (setCounts == null || setCounts.isEmpty()) {
+            p.writeInt(0);
+        } else {
+            p.writeInt(setCounts.size());
+            for (Map.Entry<Integer, Integer> e : setCounts.entrySet()) {
+                p.writeInt(e.getKey());       // setId
+                p.writeInt(e.getValue());     // 已装备件数
+            }
+        }
+        return p;
+    }
+
+    /**
      * 其他玩家装备批量属性（0x3716 type=2 USERINFOEX_RESULT）。
      * 在 charInfo(0x3D) 之后立即发送，客户端一次收到角色基础信息 + 所有装备属性。
      * 格式：type=2, charID, count, for each:(itemID, 15shorts, RUC)

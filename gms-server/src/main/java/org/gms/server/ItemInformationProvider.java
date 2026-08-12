@@ -1857,7 +1857,7 @@ public class ItemInformationProvider {
             }
             int reqPOP = getEquipStats(equip.getItemId()).get("reqPOP");
             if (reqPOP > 0) {
-                if (getEquipStats(equip.getItemId()).get("reqPOP") > fame) {
+                if (reqPOP > fame) {
                     continue;
                 }
             }
@@ -1925,7 +1925,7 @@ public class ItemInformationProvider {
         }
         int reqPOP = getEquipStats(equip.getItemId()).get("reqPOP");
         if (reqPOP > 0) {
-            if (getEquipStats(equip.getItemId()).get("reqPOP") > chr.getFame()) {
+            if (reqPOP > chr.getFame()) {
                 i++;
             }
         }
