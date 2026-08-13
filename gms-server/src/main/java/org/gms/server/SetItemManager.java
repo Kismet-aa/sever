@@ -45,29 +45,6 @@ public class SetItemManager {
     static {
         loadFromWz();
         loadFromDb();
-        dumpStartupDiag();
-    }
-
-    /**
-     * 诊断：启动期打印服务端已知 setId 全集（WZ 花名册 + DB 生效表），
-     * 供排查「B 客户端原生查 setId 表返回 NULL」时与 B 客户端 WZ 比对缺哪个。
-     */
-    private static void dumpStartupDiag() {
-        try {
-            List<Integer> wzList = new ArrayList<>(validWzSetIds);
-            Collections.sort(wzList);
-            List<Integer> enabledList = new ArrayList<>(setBonuses.keySet());
-            Collections.sort(enabledList);
-            System.out.println("[SetItemDiag] ===== 套装 setId 全集（服务端 WZ 花名册，共 " + wzList.size() + " 个）=====");
-            System.out.println("[SetItemDiag] validWzSetIds=" + wzList);
-            System.out.println("[SetItemDiag] 生效(DB) setId 共 " + enabledList.size() + " 个：enabledSetIds=" + enabledList);
-            if (!lastReloadWarnings.isEmpty()) {
-                System.out.println("[SetItemDiag] 加载告警(" + lastReloadWarnings.size() + ")：");
-                for (String w : lastReloadWarnings) System.out.println("[SetItemDiag]   - " + w);
-            }
-        } catch (Throwable t) {
-            System.err.println("[SetItemDiag] dumpStartupDiag failed: " + t.getMessage());
-        }
     }
 
     private static int parseIncDamage(Data tier) {
@@ -353,9 +330,6 @@ public class SetItemManager {
             if (setId != 0) {
                 countMap.put(setId, countMap.getOrDefault(setId, 0) + 1);
             }
-        }
-        if (!countMap.isEmpty()) {
-            System.out.println("[SetItemDiag] getTotalSetBonus char=" + chr.getName() + " setIds=" + countMap);
         }
         int maxSkin = 0;
         for (Map.Entry<Integer, Integer> entry : countMap.entrySet()) {

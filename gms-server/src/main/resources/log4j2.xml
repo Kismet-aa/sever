@@ -92,6 +92,14 @@
         </Logger>
         <Logger name="org.flywaydb" level="ERROR"/>
 
+        <!-- 精简 Spring Boot / Undertow / XNIO / JBoss 启动噪音（保留 Flyway 迁移信息与 Undertow 端口确认） -->
+        <Logger name="org.springframework.boot" level="WARN"/>
+        <Logger name="org.springframework.boot.web.embedded.undertow.UndertowWebServer" level="INFO"/>
+        <Logger name="org.springframework.security" level="WARN"/>
+        <Logger name="io.undertow" level="ERROR"/>
+        <Logger name="org.xnio" level="ERROR"/>
+        <Logger name="org.jboss.threads" level="ERROR"/>
+
         <!-- 分类日志 Logger：additivity=false 仅写入自己的文件，不向 root 冒泡 -->
         <Logger name="org.gms.log.checkin" level="INFO" additivity="false">
             <AppenderRef ref="CheckinFile"/>
