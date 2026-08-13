@@ -30,6 +30,7 @@ export default {
   'menu.game.command': 'GM指令',
   'menu.game.file': '文件管理',
   'menu.game.dailyCheckin': '每日签到',
+  'menu.game.windowCashShop': '窗口商城管理',
   'menu.game.setItem': '套装管理',
   'menu.game.autoban': '自动封禁',
   'menu.account': '玩家管理',

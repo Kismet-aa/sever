@@ -270,6 +270,7 @@ public class Character extends AbstractCharacterObject {
 
     private int damageSkinActive = 0;
     private String damageSkinOwned = "";
+    private String animeOwned = "";   // 已拥有的动漫皮肤（幻化）itemId 列表，逗号分隔，持久化在 characters.anime_owned
     private transient int localstr, localdex, localluk, localint_, localmagic, localwatk;
     private transient int equipmaxhp, equipmaxmp, equipstr, equipdex, equipluk, equipint_, equipmagic, equipwatk, localchairhp, localchairmp;
     private int localchairrate;
@@ -6928,6 +6929,7 @@ public class Character extends AbstractCharacterObject {
         }
         chr.damageSkinActive = charactersDO.getDamageskinActive() != null ? charactersDO.getDamageskinActive() : 0;
         chr.damageSkinOwned = charactersDO.getDamageskinOwned() != null ? charactersDO.getDamageskinOwned() : "";
+        chr.animeOwned = charactersDO.getAnimeOwned() != null ? charactersDO.getAnimeOwned() : "";
         chr.getInventory(InventoryType.EQUIP).setSlotLimit(charactersDO.getEquipslots());
         chr.getInventory(InventoryType.USE).setSlotLimit(charactersDO.getUseslots());
         chr.getInventory(InventoryType.SETUP).setSlotLimit(charactersDO.getSetupslots());
@@ -7129,6 +7131,7 @@ public class Character extends AbstractCharacterObject {
         cdo.setCheckinlastclaim(chr.checkinLastClaim);
         cdo.setDamageskinActive(chr.damageSkinActive);
         cdo.setDamageskinOwned(chr.damageSkinOwned);
+        cdo.setAnimeOwned(chr.animeOwned);
         // todo 未完成
         return cdo;
     }
@@ -8116,6 +8119,41 @@ public class Character extends AbstractCharacterObject {
         }
     }
 
+    // ===== Anime Skin (幻化) owned methods =====
+    public java.util.List<Integer> getOwnedAnimeSkins() {
+        java.util.List<Integer> list = new java.util.ArrayList<>();
+        if (animeOwned == null || animeOwned.isEmpty()) {
+            return list;
+        }
+        for (String s : animeOwned.split(",")) {
+            try {
+                list.add(Integer.parseInt(s.trim()));
+            } catch (NumberFormatException ignore) {
+            }
+        }
+        return list;
+    }
+
+    public boolean ownsAnimeSkin(int id) {
+        for (int owned : getOwnedAnimeSkins()) {
+            if (owned == id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void addAnimeSkinOwned(int id) {
+        if (ownsAnimeSkin(id)) {
+            return;
+        }
+        if (animeOwned == null || animeOwned.isEmpty()) {
+            animeOwned = String.valueOf(id);
+        } else {
+            animeOwned = animeOwned + "," + id;
+        }
+    }
+
     public void saveCharToDB() {
         if (GameConfig.getServerBoolean("use_autosave")) {
             Runnable r = () -> saveCharToDB(true);
@@ -8149,7 +8187,7 @@ public class Character extends AbstractCharacterObject {
             con.setTransactionIsolation(Connection.TRANSACTION_READ_UNCOMMITTED);
 
             try {
-                try (PreparedStatement ps = con.prepareStatement("UPDATE characters SET level = ?, fame = ?, str = ?, dex = ?, luk = ?, `int` = ?, exp = ?, gachaexp = ?, hp = ?, mp = ?, maxhp = ?, maxmp = ?, sp = ?, ap = ?, gm = ?, skincolor = ?, gender = ?, job = ?, hair = ?, face = ?, map = ?, meso = ?, hpMpUsed = ?, spawnpoint = ?, party = ?, buddyCapacity = ?, messengerid = ?, messengerposition = ?, mountlevel = ?, mountexp = ?, mounttiredness= ?, equipslots = ?, useslots = ?, setupslots = ?, etcslots = ?,  monsterbookcover = ?, vanquisherStage = ?, dojoPoints = ?, lastDojoStage = ?, finishedDojoTutorial = ?, vanquisherKills = ?, matchcardwins = ?, matchcardlosses = ?, matchcardties = ?, omokwins = ?, omoklosses = ?, omokties = ?, dataString = ?, fquest = ?, jailexpire = ?, partnerId = ?, marriageItemId = ?, lastExpGainTime = ?, ariantPoints = ?, partySearch = ?, allow_view_equip = ?, checkinday = ?, checkinclaimed = ?, checkinlastclaim = ?, damageskin_active = ?, damageskin_owned = ? WHERE id = ?", Statement.RETURN_GENERATED_KEYS)) {
+                try (PreparedStatement ps = con.prepareStatement("UPDATE characters SET level = ?, fame = ?, str = ?, dex = ?, luk = ?, `int` = ?, exp = ?, gachaexp = ?, hp = ?, mp = ?, maxhp = ?, maxmp = ?, sp = ?, ap = ?, gm = ?, skincolor = ?, gender = ?, job = ?, hair = ?, face = ?, map = ?, meso = ?, hpMpUsed = ?, spawnpoint = ?, party = ?, buddyCapacity = ?, messengerid = ?, messengerposition = ?, mountlevel = ?, mountexp = ?, mounttiredness= ?, equipslots = ?, useslots = ?, setupslots = ?, etcslots = ?,  monsterbookcover = ?, vanquisherStage = ?, dojoPoints = ?, lastDojoStage = ?, finishedDojoTutorial = ?, vanquisherKills = ?, matchcardwins = ?, matchcardlosses = ?, matchcardties = ?, omokwins = ?, omoklosses = ?, omokties = ?, dataString = ?, fquest = ?, jailexpire = ?, partnerId = ?, marriageItemId = ?, lastExpGainTime = ?, ariantPoints = ?, partySearch = ?, allow_view_equip = ?, checkinday = ?, checkinclaimed = ?, checkinlastclaim = ?, damageskin_active = ?, damageskin_owned = ?, anime_owned = ? WHERE id = ?", Statement.RETURN_GENERATED_KEYS)) {
                     ps.setInt(1, level);    // thanks CanIGetaPR for noticing an unnecessary "level" limitation when persisting DB data
                     ps.setInt(2, fame);
 
@@ -8269,7 +8307,8 @@ public class Character extends AbstractCharacterObject {
                     ps.setLong(59, checkinLastClaim);
                     ps.setInt(60, damageSkinActive);
                     ps.setString(61, damageSkinOwned);
-                    ps.setInt(62, id);
+                    ps.setString(62, animeOwned);
+                    ps.setInt(63, id);
 
                     int updateRows = ps.executeUpdate();
                     if (updateRows < 1) {

@@ -220,4 +220,7 @@ public class CharactersDO implements Serializable {
     @Column("damageskin_owned")
     private String damageskinOwned;
 
+    @Column("anime_owned")
+    private String animeOwned;
+
 }

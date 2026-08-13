@@ -11,10 +11,19 @@ import org.gms.model.dto.CashShopSearchRtnDTO;
 import org.gms.model.dto.ResultBody;
 import org.gms.model.dto.SubmitBody;
 import org.gms.model.pojo.CashCategory;
+import org.gms.server.CashShopWindowCatalog;
 import org.gms.service.CashShopService;
+import org.gms.util.DatabaseConnection;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.servlet.http.HttpServletRequest;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/cashShop")
@@ -66,6 +75,230 @@ public class CashShopController {
     @PostMapping("/" + ApiConstant.LATEST + "/batchOnSale")
     public ResultBody<Object> batchOnSale(@RequestBody SubmitBody<CashShopBatchOnSaleReqDTO> request) {
         cashShopService.batchChangeOnSale(request.getData());
+        return ResultBody.success();
+    }
+
+    // ===== 窗口化商城商品货架管理（cashshop_window_item）=====
+    // 后台编辑后统一调用 CashShopWindowCatalog.reload() 刷新客户端缓存并自增版本号。
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "查询窗口化商城全部商品")
+    @GetMapping("/" + ApiConstant.LATEST + "/windowItems")
+    public ResultBody<List<Map<String, Object>>> getWindowItems() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        String sql = "SELECT id, tab, cat, item_id, item_name, price, count, period, gender, "
+                + "price_type, pay_item, pay_qty, sort_order, enabled, remark "
+                + "FROM cashshop_window_item ORDER BY tab, cat, sort_order, id";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("id", rs.getLong("id"));
+                row.put("tab", rs.getInt("tab"));
+                row.put("cat", rs.getInt("cat"));
+                row.put("itemId", rs.getInt("item_id"));
+                row.put("itemName", rs.getString("item_name"));
+                row.put("price", rs.getInt("price"));
+                row.put("count", rs.getInt("count"));
+                row.put("period", rs.getInt("period"));
+                row.put("gender", rs.getInt("gender"));
+                row.put("priceType", rs.getInt("price_type"));
+                row.put("payItem", rs.getInt("pay_item"));
+                row.put("payQty", rs.getInt("pay_qty"));
+                row.put("sortOrder", rs.getInt("sort_order"));
+                row.put("enabled", rs.getInt("enabled"));
+                row.put("remark", rs.getString("remark"));
+                list.add(row);
+            }
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "查询失败：" + e.getMessage());
+        }
+        return ResultBody.success(list);
+    }
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "新增窗口化商城商品")
+    @PostMapping("/" + ApiConstant.LATEST + "/windowItems")
+    public ResultBody<Object> createWindowItem(@RequestBody Map<String, Object> body) {
+        String sql = "INSERT INTO cashshop_window_item "
+                + "(tab, cat, item_id, item_name, price, count, period, gender, price_type, pay_item, pay_qty, sort_order, enabled, remark) "
+                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, asInt(body.get("tab"), 2));
+            ps.setInt(2, asInt(body.get("cat"), 0));
+            ps.setInt(3, asInt(body.get("itemId"), 0));
+            ps.setString(4, asStr(body.get("itemName"), ""));
+            ps.setInt(5, asInt(body.get("price"), 0));
+            ps.setInt(6, asInt(body.get("count"), 1));
+            ps.setInt(7, asInt(body.get("period"), 0));
+            ps.setInt(8, asInt(body.get("gender"), 2));
+            ps.setInt(9, asInt(body.get("priceType"), 0));
+            ps.setInt(10, asInt(body.get("payItem"), 0));
+            ps.setInt(11, asInt(body.get("payQty"), 0));
+            ps.setInt(12, asInt(body.get("sortOrder"), 0));
+            ps.setInt(13, asInt(body.get("enabled"), 1));
+            ps.setString(14, asStr(body.get("remark"), ""));
+            ps.executeUpdate();
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "新增失败：" + e.getMessage());
+        }
+        CashShopWindowCatalog.reload();
+        return ResultBody.success();
+    }
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "更新窗口化商城商品")
+    @PutMapping("/" + ApiConstant.LATEST + "/windowItems/{id}")
+    public ResultBody<Object> updateWindowItem(@PathVariable("id") Long id,
+                                               @RequestBody Map<String, Object> body) {
+        String sql = "UPDATE cashshop_window_item SET tab=?, cat=?, item_id=?, item_name=?, price=?, "
+                + "count=?, period=?, gender=?, price_type=?, pay_item=?, pay_qty=?, sort_order=?, enabled=?, remark=? "
+                + "WHERE id=?";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, asInt(body.get("tab"), 2));
+            ps.setInt(2, asInt(body.get("cat"), 0));
+            ps.setInt(3, asInt(body.get("itemId"), 0));
+            ps.setString(4, asStr(body.get("itemName"), ""));
+            ps.setInt(5, asInt(body.get("price"), 0));
+            ps.setInt(6, asInt(body.get("count"), 1));
+            ps.setInt(7, asInt(body.get("period"), 0));
+            ps.setInt(8, asInt(body.get("gender"), 2));
+            ps.setInt(9, asInt(body.get("priceType"), 0));
+            ps.setInt(10, asInt(body.get("payItem"), 0));
+            ps.setInt(11, asInt(body.get("payQty"), 0));
+            ps.setInt(12, asInt(body.get("sortOrder"), 0));
+            ps.setInt(13, asInt(body.get("enabled"), 1));
+            ps.setString(14, asStr(body.get("remark"), ""));
+            ps.setLong(15, id);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "更新失败：" + e.getMessage());
+        }
+        CashShopWindowCatalog.reload();
+        return ResultBody.success();
+    }
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "删除窗口化商城商品")
+    @DeleteMapping("/" + ApiConstant.LATEST + "/windowItems/{id}")
+    public ResultBody<Object> deleteWindowItem(@PathVariable("id") Long id) {
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement("DELETE FROM cashshop_window_item WHERE id=?")) {
+            ps.setLong(1, id);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "删除失败：" + e.getMessage());
+        }
+        CashShopWindowCatalog.reload();
+        return ResultBody.success();
+    }
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "手动刷新窗口化商城缓存")
+    @PostMapping("/" + ApiConstant.LATEST + "/windowItems/reload")
+    public ResultBody<Object> reloadWindowItems() {
+        CashShopWindowCatalog.reload();
+        return ResultBody.success("version=" + CashShopWindowCatalog.getVersion());
+    }
+
+    private static int asInt(Object v, int def) {
+        if (v == null) return def;
+        if (v instanceof Number n) return n.intValue();
+        try { return Integer.parseInt(String.valueOf(v)); } catch (Exception e) { return def; }
+    }
+
+    private static String asStr(Object v, String def) {
+        return v == null ? def : String.valueOf(v);
+    }
+
+    // ===== 动漫皮肤白名单管理（cashshop_window_anime）=====
+    // 后台编辑后调用 AppearanceOverlayStorage.reloadAnimeList() 刷新内存白名单。
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "查询动漫皮肤白名单")
+    @GetMapping("/" + ApiConstant.LATEST + "/animeList")
+    public ResultBody<List<Map<String, Object>>> getAnimeList() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        String sql = "SELECT id, item_id, item_name, sort_order, on_sale, remark FROM cashshop_window_anime ORDER BY sort_order, id";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("id", rs.getLong("id"));
+                row.put("itemId", rs.getInt("item_id"));
+                row.put("itemName", rs.getString("item_name"));
+                row.put("sortOrder", rs.getInt("sort_order"));
+                row.put("onSale", rs.getInt("on_sale"));
+                row.put("remark", rs.getString("remark"));
+                list.add(row);
+            }
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "查询失败：" + e.getMessage());
+        }
+        return ResultBody.success(list);
+    }
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "新增动漫皮肤白名单")
+    @PostMapping("/" + ApiConstant.LATEST + "/animeList")
+    public ResultBody<Object> createAnime(@RequestBody Map<String, Object> body) {
+        String sql = "INSERT INTO cashshop_window_anime (item_id, item_name, sort_order, on_sale, remark) VALUES (?,?,?,?,?)";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, asInt(body.get("itemId"), 0));
+            ps.setString(2, asStr(body.get("itemName"), ""));
+            ps.setInt(3, asInt(body.get("sortOrder"), 0));
+            ps.setInt(4, asInt(body.get("onSale"), 1));
+            ps.setString(5, asStr(body.get("remark"), ""));
+            ps.executeUpdate();
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "新增失败：" + e.getMessage());
+        }
+        org.gms.server.beauty.AppearanceOverlayStorage.reloadAnimeList();
+        org.gms.server.CashShopWindowCatalog.reload(); // 同步刷新购买目录，使上/下架立即生效
+        return ResultBody.success();
+    }
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "更新动漫皮肤白名单")
+    @PutMapping("/" + ApiConstant.LATEST + "/animeList/{id}")
+    public ResultBody<Object> updateAnime(@PathVariable("id") Long id,
+                                          @RequestBody Map<String, Object> body) {
+        String sql = "UPDATE cashshop_window_anime SET item_id=?, item_name=?, sort_order=?, on_sale=?, remark=? WHERE id=?";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, asInt(body.get("itemId"), 0));
+            ps.setString(2, asStr(body.get("itemName"), ""));
+            ps.setInt(3, asInt(body.get("sortOrder"), 0));
+            ps.setInt(4, asInt(body.get("onSale"), 1));
+            ps.setString(5, asStr(body.get("remark"), ""));
+            ps.setLong(6, id);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "更新失败：" + e.getMessage());
+        }
+        org.gms.server.beauty.AppearanceOverlayStorage.reloadAnimeList();
+        org.gms.server.CashShopWindowCatalog.reload(); // 同步刷新购买目录，使上/下架立即生效
+        return ResultBody.success();
+    }
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "删除动漫皮肤白名单")
+    @DeleteMapping("/" + ApiConstant.LATEST + "/animeList/{id}")
+    public ResultBody<Object> deleteAnime(@PathVariable("id") Long id) {
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement("DELETE FROM cashshop_window_anime WHERE id=?")) {
+            ps.setLong(1, id);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "删除失败：" + e.getMessage());
+        }
+        org.gms.server.beauty.AppearanceOverlayStorage.reloadAnimeList();
+        org.gms.server.CashShopWindowCatalog.reload(); // 同步刷新购买目录，使上/下架立即生效
         return ResultBody.success();
     }
 }

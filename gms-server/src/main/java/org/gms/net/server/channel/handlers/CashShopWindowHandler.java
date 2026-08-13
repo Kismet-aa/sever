@@ -58,6 +58,7 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
     private static final int ACT_BUY_CART = 2;
     private static final int ACT_REQUEST_CATEGORY = 3;
     private static final int ACT_OPEN = 4;
+    private static final int ACT_REQUEST_OWNED = 5;
 
     private static final int RESP_OPEN = 0;
     private static final int RESP_CATALOG = 1;
@@ -65,6 +66,9 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
     private static final int RESP_CASH = 3;
     private static final int RESP_BUY_CART = 4;
     private static final int RESP_INDEX = 5;
+    // 新增：在 OPEN 序列末尾推送当前商品版本号，客户端据此决定是否重拉全量（向后兼容：老客户端忽略未知 resp）。
+    private static final int RESP_VERSION = 6;
+    private static final int RESP_ANIME_OWNED = 7;
 
     // buy result codes, aligned with client kBuyMsg
     private static final int CODE_OK = 0;
@@ -91,6 +95,7 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
             }
             case ACT_BUY -> handleBuy(c, p.readInt());
             case ACT_BUY_CART -> handleBuyCart(c, p);
+            case ACT_REQUEST_OWNED -> sendAnimeOwned(c);
             default -> log.warn("CashShopWindow: unknown action {}", action);
         }
     }
@@ -100,8 +105,17 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
     // helper so it can be triggered both by the client's OPEN action and by the GM command.
     public static void sendOpen(Client c) {
         sendOpenState(c);
+        sendVersion(c);   // 必须在 Index 之前：客户端据此决定是否清空本地缓存
         sendIndex(c);
         sendCash(c);
+        sendAnimeOwned(c); // 打开即下发已拥有的动漫皮肤列表（权威，持久化在 characters.anime_owned）
+    }
+
+    private static void sendVersion(Client c) {
+        OutPacket out = OutPacket.create(SendOpcode.CASH_SHOP_WINDOW_SYNC);
+        out.writeByte(RESP_VERSION);
+        out.writeInt(CashShopWindowCatalog.getVersion());
+        c.sendPacket(out);
     }
 
     private static void sendOpenState(Client c) {
@@ -165,6 +179,11 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
             out.writeByte((byte) e.tab);
             out.writeByte((byte) e.cat);
             out.writeString(e.name);
+            // 追加支付类型字段（放在条目尾部，老客户端只读前面旧字段，向后兼容）
+            out.writeByte((byte) e.priceType);
+            out.writeInt(e.payItem);
+            out.writeInt(e.payQty);
+            out.writeByte((byte) e.gender);
         }
         c.sendPacket(out);
     }
@@ -175,13 +194,13 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
             sendBuyResult(c, CODE_UNKNOWN_ITEM, itemId);
             return;
         }
-        if (!tryCharge(c, e.price)) {
+        if (!tryCharge(c, e)) {
             sendBuyResult(c, CODE_NO_NX, itemId);
             return;
         }
         if (!grant(c, e)) {
             // refund on delivery failure; client treats CODE_INV_FULL as "nothing bought"
-            c.getPlayer().getCashShop().gainCash(CashShop.NX_PREPAID, e.price);
+            refund(c, e);
             persistCash(c);
             sendBuyResult(c, CODE_INV_FULL, itemId);
             return;
@@ -189,6 +208,12 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
         persistCash(c);
         sendBuyResult(c, CODE_OK, itemId);
         sendCash(c); // refresh client balance after a successful purchase
+        // 动漫皮肤（幻化）：购买成功即写入 characters.anime_owned，并下发给客户端（权威拥有列表）。
+        if (CashShopWindowCatalog.getInstance().isAnime(itemId)) {
+            c.getPlayer().addAnimeSkinOwned(itemId);
+            c.getPlayer().saveCharToDB();
+            sendAnimeOwned(c);
+        }
     }
 
     private void handleBuyCart(Client c, InPacket p) {
@@ -198,7 +223,8 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
             return;
         }
         CashShopWindowCatalog.Entry[] entries = new CashShopWindowCatalog.Entry[n];
-        int total = 0;
+        boolean[] paidByItem = new boolean[n];
+        int totalNx = 0;
         for (int i = 0; i < n; i++) {
             int id = p.readInt();
             CashShopWindowCatalog.Entry e = CashShopWindowCatalog.getInstance().getByItem(id);
@@ -207,34 +233,84 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
                 return;
             }
             entries[i] = e;
-            total += e.price;
+            if (e.priceType == 0) { // 仅 NX_PREPAID 参与购物车总价校验
+                totalNx += e.price;
+            }
         }
-        if (!tryCharge(c, total)) {
+        if (!tryChargeCart(c, entries)) {
             sendBuyCartResult(c, CODE_NO_NX, 0, 0, 0);
             return;
         }
         // all-or-nothing: if any grant fails, refund everything and report the failure
         for (int i = 0; i < n; i++) {
             if (!grant(c, entries[i])) {
-                c.getPlayer().getCashShop().gainCash(CashShop.NX_PREPAID, total);
+                refundCart(c, entries);
                 persistCash(c);
                 sendBuyCartResult(c, CODE_INV_FULL, entries[i].itemId, 0, 0);
                 return;
             }
         }
         persistCash(c);
-        sendBuyCartResult(c, CODE_OK, 0, n, total);
+        sendBuyCartResult(c, CODE_OK, 0, n, totalNx);
         sendCash(c); // refresh client balance after a successful purchase
     }
 
-    // returns false if the player cannot afford it (no charge applied)
-    private boolean tryCharge(Client c, int price) {
+    // 单个商品扣费（按 price_type 分支）。返回 false 表示无法支付（未扣任何东西）。
+    private boolean tryCharge(Client c, CashShopWindowCatalog.Entry e) {
         var cs = c.getPlayer().getCashShop();
-        if (cs.getCash(CashShop.NX_PREPAID) < price) {
-            return false;
+        switch (e.priceType) {
+            case 1: // 点券 (MAPLE_POINT)
+                if (cs.getCash(CashShop.MAPLE_POINT) < e.price) {
+                    return false;
+                }
+                cs.gainCash(CashShop.MAPLE_POINT, -e.price);
+                return true;
+            case 2: // 指定道具
+                if (e.payQty <= 0 || c.getPlayer().getItemQuantity(e.payItem, false) < e.payQty) {
+                    return false;
+                }
+                c.getAbstractPlayerInteraction().gainItem(e.payItem, (short) -e.payQty, false, true);
+                return true;
+            default: // 0 = NX_PREPAID
+                if (cs.getCash(CashShop.NX_PREPAID) < e.price) {
+                    return false;
+                }
+                cs.gainCash(CashShop.NX_PREPAID, -e.price);
+                return true;
         }
-        cs.gainCash(CashShop.NX_PREPAID, -price);
+    }
+
+    // 购物车：逐个商品 tryCharge（任何一项失败则回滚前面已扣的）。
+    private boolean tryChargeCart(Client c, CashShopWindowCatalog.Entry[] entries) {
+        java.util.List<CashShopWindowCatalog.Entry> charged = new java.util.ArrayList<>();
+        for (CashShopWindowCatalog.Entry e : entries) {
+            if (tryCharge(c, e)) {
+                charged.add(e);
+            } else {
+                for (CashShopWindowCatalog.Entry done : charged) {
+                    refund(c, done);
+                }
+                return false;
+            }
+        }
         return true;
+    }
+
+    private void refund(Client c, CashShopWindowCatalog.Entry e) {
+        var cs = c.getPlayer().getCashShop();
+        if (e.priceType == 1) {
+            cs.gainCash(CashShop.MAPLE_POINT, e.price);
+        } else if (e.priceType == 2) {
+            c.getAbstractPlayerInteraction().gainItem(e.payItem, (short) e.payQty, false, true);
+        } else {
+            cs.gainCash(CashShop.NX_PREPAID, e.price);
+        }
+    }
+
+    private void refundCart(Client c, CashShopWindowCatalog.Entry[] entries) {
+        for (CashShopWindowCatalog.Entry e : entries) {
+            refund(c, e);
+        }
     }
 
     // Persist cash balance to the accounts table immediately so a crash or an unsaved logout
@@ -258,6 +334,19 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
         out.writeByte(RESP_BUY);
         out.writeByte((byte) code);
         out.writeInt(itemId);
+        c.sendPacket(out);
+    }
+
+    // 下发已拥有的动漫皮肤列表：writeInt(count) + count * writeInt(itemId)。
+    // 客户端 kResp_AnimeOwned=7 接收后用其填充 g_ownedAnimeSkins（权威，替代会话内本地记录）。
+    private static void sendAnimeOwned(Client c) {
+        OutPacket out = OutPacket.create(SendOpcode.CASH_SHOP_WINDOW_SYNC);
+        out.writeByte(RESP_ANIME_OWNED);
+        java.util.List<Integer> owned = c.getPlayer().getOwnedAnimeSkins();
+        out.writeInt(owned.size());
+        for (int id : owned) {
+            out.writeInt(id);
+        }
         c.sendPacket(out);
     }
 

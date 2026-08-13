@@ -7,7 +7,6 @@ import org.gms.client.Stat;
 import org.gms.client.inventory.Inventory;
 import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.Item;
-import org.gms.client.inventory.manipulator.InventoryManipulator;
 import org.gms.net.AbstractPacketHandler;
 import org.gms.net.packet.InPacket;
 import org.gms.server.beauty.BeautyData;
@@ -23,7 +22,6 @@ public final class BeautyHandler extends AbstractPacketHandler {
     private static final int ACTION_SAVE = 1;
     private static final int ACTION_APPLY = 2;
     private static final int ACTION_DELETE = 3;
-    private static final int ACTION_UNLOCK = 4;
     private static final int ACTION_APPLY_ANIME = 5;
 
     private static final int TYPE_HAIR = 0;
@@ -31,7 +29,6 @@ public final class BeautyHandler extends AbstractPacketHandler {
     private static final int TYPE_SKIN = 2;
     private static final int TYPE_ANIME = 3;
     private static final int SLOT_COUNT = 6;
-    private static final int BEAUTY_ITEM_ID = 5920000;
 
     @Override
     public void handlePacket(InPacket p, Client c) {
@@ -57,10 +54,6 @@ public final class BeautyHandler extends AbstractPacketHandler {
                 int type = p.readByte();
                 handleDelete(c, chr, slot, type);
             }
-            case ACTION_UNLOCK -> {
-                int itemPos = p.readShort();
-                handleUnlock(c, chr, itemPos);
-            }
             case ACTION_APPLY_ANIME -> {
                 int itemId = p.readInt();
                 handleApplyAnime(c, chr, itemId);
@@ -74,18 +67,6 @@ public final class BeautyHandler extends AbstractPacketHandler {
         int unlocked = BeautyStorage.getUnlockedSlots(chr.getId());
         List<BeautyData> rows = BeautyStorage.loadAll(chr.getId());
         c.sendPacket(BeautyPackets.beautyData(unlocked, rows, chr.getAnimeCapOverlay()));
-    }
-
-    private void handleUnlock(Client c, Character chr, int itemPos) {
-        int unlocked = BeautyStorage.getUnlockedSlots(chr.getId());
-        if (unlocked < SLOT_COUNT) {
-            Item item = chr.getInventory(InventoryType.CASH).getItem((short) itemPos);
-            if (item != null && item.getItemId() == BEAUTY_ITEM_ID) {
-                InventoryManipulator.removeFromSlot(c, InventoryType.CASH, (short) itemPos, (short) 1, false);
-                BeautyStorage.setUnlockedSlots(chr.getId(), unlocked + 1);
-            }
-        }
-        sendData(c, chr);
     }
 
     private void handleSave(Client c, Character chr, int slot, int type) {

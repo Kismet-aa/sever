@@ -132,6 +132,16 @@ const GAME: AppRouteRecordRaw = {
         roles: ['admin'],
       },
     },
+    {
+      path: 'windowCashShop',
+      name: 'windowCashShop',
+      component: () => import('@/views/game/windowCashShop/index.vue'),
+      meta: {
+        locale: 'menu.game.windowCashShop',
+        requiresAuth: true,
+        roles: ['admin'],
+      },
+    },
   ],
 };
 
