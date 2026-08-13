@@ -215,6 +215,7 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.USE_DOOR, new DoorHandler());
         registerHandler(RecvOpcode.ENTER_MTS, new EnterMTSHandler());
         registerHandler(RecvOpcode.ENTER_CASHSHOP, new EnterCashShopHandler());
+        registerHandler(RecvOpcode.CASH_SHOP_WINDOW_ACTION, new CashShopWindowHandler()); // windowed cash shop (0x3730)
         registerHandler(RecvOpcode.DAMAGE_SUMMON, new DamageSummonHandler());
         registerHandler(RecvOpcode.MOVE_SUMMON, new MoveSummonHandler());
         registerHandler(RecvOpcode.SUMMON_ATTACK, new SummonDamageHandler());

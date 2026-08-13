@@ -26,6 +26,7 @@ INSERT INTO command_info (syntax, level, enabled, clazz, default_level) VALUES (
 INSERT INTO command_info (syntax, level, enabled, clazz, default_level) VALUES ('rates', 0, 1, 'RatesCommand', 0);
 INSERT INTO command_info (syntax, level, enabled, clazz, default_level) VALUES ('online', 0, 1, 'OnlineCommand', 0);
 INSERT INTO command_info (syntax, level, enabled, clazz, default_level) VALUES ('gm', 0, 1, 'GmCommand', 0);
+INSERT INTO command_info (syntax, level, enabled, clazz, default_level) VALUES ('cashshop', 0, 1, 'CashShopWindowCommand', 0);
 INSERT INTO command_info (syntax, level, enabled, clazz, default_level) VALUES ('reportbug', 0, 1, 'ReportBugCommand', 0);
 INSERT INTO command_info (syntax, level, enabled, clazz, default_level) VALUES ('points', 0, 1, 'ReadPointsCommand', 0);
 INSERT INTO command_info (syntax, level, enabled, clazz, default_level) VALUES ('joinevent', 0, 1, 'JoinEventCommand', 0);

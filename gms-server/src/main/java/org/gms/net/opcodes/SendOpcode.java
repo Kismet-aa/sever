@@ -371,6 +371,7 @@ public enum SendOpcode implements Opcode {
     SET_ITEM_SKILL_BONUS(0x176), // 套装技能加成（客户端技能窗展示用）
     USERINFOEX_RESULT(0x3716), // 其他玩家装备完整属性（含戒5/戒6，供客户端查看界面显示）
     EQUIP_VIEW_STATE(0x3718), // 登录/切换开关时下发"是否允许他人查看装备属性"状态（客户端初始化勾选框）
+    CASH_SHOP_WINDOW_SYNC(0x3731), // 窗口化商城：服务器->客户端同步（响应/目录/购买结果等）
     ;
 
     private int code = -2;
