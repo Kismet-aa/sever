@@ -107,13 +107,11 @@
       usingDts = localDts;
     }
 
-    monaco.languages.typescript.javascriptDefaults.addExtraLib(
-      usingDts,
-      'beidoums-scripts-dts'
-    );
-    monaco.languages.typescript.javascriptDefaults.setCompilerOptions({
+    const ts = (monaco.languages.typescript as any);
+    ts.javascriptDefaults.addExtraLib(usingDts, 'beidoums-scripts-dts');
+    ts.javascriptDefaults.setCompilerOptions({
       allowJs: true,
-      target: monaco.languages.typescript.ScriptTarget.ES6,
+      target: ts.ScriptTarget.ES6,
       allowNonTsExtensions: true,
       noNonAsciiIdentifier: false,
       noLib: true,
