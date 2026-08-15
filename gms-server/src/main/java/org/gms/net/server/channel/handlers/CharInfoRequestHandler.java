@@ -42,8 +42,10 @@ public final class CharInfoRequestHandler extends AbstractPacketHandler {
                     player.exportExcludedItems(c);
                 }
                 c.sendPacket(PacketCreator.charInfo(player));
-                // 紧接着下发批量装备属性（0x3716 type=2），客户端一次拿齐全部数据
-                c.sendPacket(PacketCreator.equipBatchResult(player));
+                // TODO[六戒查看面板]: 紧接着下发批量装备属性（0x3716 type=2），客户端一次拿齐全部数据。
+                // 暂注释：当前客户端 DLL 的 UserInfoEx_HandleInbound 对六戒(position=-52/-53)无对应处理，
+                // 角色穿六戒时一发此包即崩。待客户端 userinfodetail.cpp 支持六戒槽位解析与绘制后再打开。
+                // c.sendPacket(PacketCreator.equipBatchResult(player));
             }
         }
     }

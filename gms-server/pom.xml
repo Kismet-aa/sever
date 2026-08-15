@@ -239,8 +239,32 @@
     <build>
         <finalName>BeiDou</finalName>
         <plugins>
-            <!-- 将 gms-ui 构建产物(dist)在打包时一并复制进 jar 的 static 目录，作为前端静态资源。
-                 前提：gms-ui/dist 需已存在（由前端自行 yarn build 生成，或拷贝已有的 dist）。 -->
+            <!-- 打包前自动构建 gms-ui：在 generate-resources 阶段执行前端构建，
+                 生成的 dist 随后由 maven-resources-plugin 复制进 jar 的 static 目录。
+                 需要本机 PATH 含 node/npm。跳过 vue-tsc 类型检查，直接 vite build（与手动打包命令一致）。 -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.1.0</version>
+                <executions>
+                    <execution>
+                        <id>build-gms-ui</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <workingDirectory>${project.basedir}/../gms-ui</workingDirectory>
+                            <executable>cmd</executable>
+                            <arguments>
+                                <argument>/c</argument>
+                                <argument>npx vite build --config ./config/vite.config.prod.ts</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- 将 gms-ui 构建产物(dist)在打包时一并复制进 jar 的 static 目录，作为前端静态资源。 -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-resources-plugin</artifactId>

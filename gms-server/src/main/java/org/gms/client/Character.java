@@ -3112,10 +3112,10 @@ public class Character extends AbstractCharacterObject {
             // 否则达到等级后功能入口不会出现，必须重登 / 换频道才生效。
             if (levelBefore < DailyCheckinRewards.MIN_LEVEL && level >= DailyCheckinRewards.MIN_LEVEL
                     && DailyCheckinRewards.isPublished()) {
+                // 登录即向已达等级的玩家无条件推送签到快照，使按钮常驻显示（含全签完的 claimable=0 走常驻态）。
+                // 取消原先 claimable>=1 才推送的过滤，避免全签完玩家收不到快照而按钮消失。
                 int claimable = refreshCheckin();
-                if (claimable >= 1) {
-                    sendPacket(PacketCreator.dailyCheckinSnapshot(claimable, getCheckinClaimed(), 0));
-                }
+                sendPacket(PacketCreator.dailyCheckinSnapshot(claimable, getCheckinClaimed(), 0));
             }
 
             if (leftover > 0) {

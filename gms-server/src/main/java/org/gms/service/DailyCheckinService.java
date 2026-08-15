@@ -291,10 +291,10 @@ public class DailyCheckinService {
         Server.getInstance().getWorlds().forEach(world ->
                 world.getPlayerStorage().getAllCharacters().forEach(chr -> {
                     if (chr.getLevel() >= DailyCheckinRewards.MIN_LEVEL) {
+                        // 上架即向已达等级的玩家无条件推送签到快照，使按钮常驻显示（含全签完的 claimable=0 走常驻态）。
+                        // 取消原先 claimable>=1 才推送的过滤，避免全签完玩家收不到快照而按钮消失。
                         int claimable = chr.refreshCheckin();
-                        if (claimable >= 1) {
-                            chr.sendPacket(PacketCreator.dailyCheckinSnapshot(claimable, chr.getCheckinClaimed(), 0));
-                        }
+                        chr.sendPacket(PacketCreator.dailyCheckinSnapshot(claimable, chr.getCheckinClaimed(), 0));
                     }
                 }));
     }

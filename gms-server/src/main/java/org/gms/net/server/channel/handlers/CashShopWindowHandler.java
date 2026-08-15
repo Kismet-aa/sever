@@ -198,6 +198,16 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
             sendBuyResult(c, CODE_NO_NX, itemId);
             return;
         }
+        // 动漫皮肤（幻化）：不向背包下发道具，只写 characters.anime_owned 记录 + 下发给客户端。
+        if (CashShopWindowCatalog.getInstance().isAnime(itemId)) {
+            c.getPlayer().addAnimeSkinOwned(itemId);
+            c.getPlayer().saveCharToDB();
+            persistCash(c);
+            sendBuyResult(c, CODE_OK, itemId);
+            sendCash(c);
+            sendAnimeOwned(c);
+            return;
+        }
         if (!grant(c, e)) {
             // refund on delivery failure; client treats CODE_INV_FULL as "nothing bought"
             refund(c, e);
@@ -208,12 +218,6 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
         persistCash(c);
         sendBuyResult(c, CODE_OK, itemId);
         sendCash(c); // refresh client balance after a successful purchase
-        // 动漫皮肤（幻化）：购买成功即写入 characters.anime_owned，并下发给客户端（权威拥有列表）。
-        if (CashShopWindowCatalog.getInstance().isAnime(itemId)) {
-            c.getPlayer().addAnimeSkinOwned(itemId);
-            c.getPlayer().saveCharToDB();
-            sendAnimeOwned(c);
-        }
     }
 
     private void handleBuyCart(Client c, InPacket p) {
@@ -259,7 +263,7 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
     private boolean tryCharge(Client c, CashShopWindowCatalog.Entry e) {
         var cs = c.getPlayer().getCashShop();
         switch (e.priceType) {
-            case 1: // 点券 (MAPLE_POINT)
+            case 1: // 抵用券 (MAPLE_POINT)
                 if (cs.getCash(CashShop.MAPLE_POINT) < e.price) {
                     return false;
                 }

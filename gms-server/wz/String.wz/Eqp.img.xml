@@ -16547,6 +16547,10 @@
         <string name="name" value="Circle of Ancient Strength"/>
         <string name="desc" value=""/>
       </imgdir>
+      <imgdir name="1112795">
+        <string name="name" value="Sixth Ring"/>
+        <string name="desc" value=""/>
+      </imgdir>
       <imgdir name="1112401">
         <string name="name" value="Spiegelmann&apos;s Ring"/>
       </imgdir>

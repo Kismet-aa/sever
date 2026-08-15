@@ -95,7 +95,7 @@ export function reloadWindowItems() {
   return axios.post('/cashShop/v1/windowItems/reload');
 }
 
-// ===== 动漫皮肤白名单（cashshop_window_anime）=====
+// ===== 动漫皮肤（cashshop_window_anime）=====
 export interface animeItemState {
   id?: number;
   itemId: number;

@@ -124,7 +124,8 @@ public final class CashShopWindowCatalog {
         try (Connection con = DatabaseConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(
                      "SELECT item_id, item_name, price, count, tab, cat, period, gender, "
-                             + "price_type, pay_item, pay_qty FROM cashshop_window_item WHERE enabled = 1")) {
+                             + "price_type, pay_item, pay_qty FROM cashshop_window_item WHERE enabled = 1 "
+                             + "ORDER BY tab, cat, sort_order, id")) {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Entry e = new Entry(
@@ -145,7 +146,8 @@ public final class CashShopWindowCatalog {
             // 动漫皮肤白名单（on_sale=1）作为可购买条目：固定以 priceType=2 扣除 4300020 x1。
             // 复用现有 handleBuy / tryCharge 的道具扣除校验，不需要新增购买分支。
             try (PreparedStatement ps2 = con.prepareStatement(
-                    "SELECT item_id, item_name FROM cashshop_window_anime WHERE on_sale = 1")) {
+                    "SELECT item_id, item_name FROM cashshop_window_anime WHERE on_sale = 1 "
+                            + "ORDER BY sort_order, id")) {
                 try (ResultSet rs2 = ps2.executeQuery()) {
                     while (rs2.next()) {
                         Entry e = new Entry(

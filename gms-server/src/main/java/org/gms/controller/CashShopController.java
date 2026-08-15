@@ -4,6 +4,7 @@ import com.mybatisflex.core.paginate.Page;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.gms.constants.api.ApiConstant;
 import org.gms.dao.entity.ModifiedCashItemDO;
 import org.gms.model.dto.CashShopBatchOnSaleReqDTO;
@@ -12,6 +13,7 @@ import org.gms.model.dto.ResultBody;
 import org.gms.model.dto.SubmitBody;
 import org.gms.model.pojo.CashCategory;
 import org.gms.server.CashShopWindowCatalog;
+import org.gms.server.ItemInformationProvider;
 import org.gms.service.CashShopService;
 import org.gms.util.DatabaseConnection;
 import org.springframework.web.bind.annotation.*;
@@ -20,6 +22,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,6 +31,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/cashShop")
 @AllArgsConstructor
+@Slf4j
 public class CashShopController {
     private final CashShopService cashShopService;
 
@@ -93,12 +97,13 @@ public class CashShopController {
              PreparedStatement ps = con.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
+                int itemId = rs.getInt("item_id");
                 Map<String, Object> row = new LinkedHashMap<>();
                 row.put("id", rs.getLong("id"));
                 row.put("tab", rs.getInt("tab"));
                 row.put("cat", rs.getInt("cat"));
-                row.put("itemId", rs.getInt("item_id"));
-                row.put("itemName", rs.getString("item_name"));
+                row.put("itemId", itemId);
+                row.put("itemName", resolveItemName(itemId, rs.getString("item_name")));
                 row.put("price", rs.getInt("price"));
                 row.put("count", rs.getInt("count"));
                 row.put("period", rs.getInt("period"));
@@ -121,6 +126,10 @@ public class CashShopController {
     @Operation(summary = "新增窗口化商城商品")
     @PostMapping("/" + ApiConstant.LATEST + "/windowItems")
     public ResultBody<Object> createWindowItem(@RequestBody Map<String, Object> body) {
+        int newItemId = asInt(body.get("itemId"), 0);
+        if (windowItemExists(asInt(body.get("tab"), 2), asInt(body.get("cat"), 0), newItemId, null)) {
+            return ResultBody.error((HttpServletRequest) null, "新增失败：该分类下物品ID " + newItemId + " 已存在，请勿重复添加");
+        }
         String sql = "INSERT INTO cashshop_window_item "
                 + "(tab, cat, item_id, item_name, price, count, period, gender, price_type, pay_item, pay_qty, sort_order, enabled, remark) "
                 + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
@@ -129,7 +138,7 @@ public class CashShopController {
             ps.setInt(1, asInt(body.get("tab"), 2));
             ps.setInt(2, asInt(body.get("cat"), 0));
             ps.setInt(3, asInt(body.get("itemId"), 0));
-            ps.setString(4, asStr(body.get("itemName"), ""));
+            ps.setString(4, resolveItemName(newItemId, asStr(body.get("itemName"), "")));
             ps.setInt(5, asInt(body.get("price"), 0));
             ps.setInt(6, asInt(body.get("count"), 1));
             ps.setInt(7, asInt(body.get("period"), 0));
@@ -153,6 +162,10 @@ public class CashShopController {
     @PutMapping("/" + ApiConstant.LATEST + "/windowItems/{id}")
     public ResultBody<Object> updateWindowItem(@PathVariable("id") Long id,
                                                @RequestBody Map<String, Object> body) {
+        int newItemId = asInt(body.get("itemId"), 0);
+        if (windowItemExists(asInt(body.get("tab"), 2), asInt(body.get("cat"), 0), newItemId, id)) {
+            return ResultBody.error((HttpServletRequest) null, "更新失败：该分类下物品ID " + newItemId + " 已被其他商品占用");
+        }
         String sql = "UPDATE cashshop_window_item SET tab=?, cat=?, item_id=?, item_name=?, price=?, "
                 + "count=?, period=?, gender=?, price_type=?, pay_item=?, pay_qty=?, sort_order=?, enabled=?, remark=? "
                 + "WHERE id=?";
@@ -161,7 +174,7 @@ public class CashShopController {
             ps.setInt(1, asInt(body.get("tab"), 2));
             ps.setInt(2, asInt(body.get("cat"), 0));
             ps.setInt(3, asInt(body.get("itemId"), 0));
-            ps.setString(4, asStr(body.get("itemName"), ""));
+            ps.setString(4, resolveItemName(newItemId, asStr(body.get("itemName"), "")));
             ps.setInt(5, asInt(body.get("price"), 0));
             ps.setInt(6, asInt(body.get("count"), 1));
             ps.setInt(7, asInt(body.get("period"), 0));
@@ -214,11 +227,24 @@ public class CashShopController {
         return v == null ? def : String.valueOf(v);
     }
 
-    // ===== 动漫皮肤白名单管理（cashshop_window_anime）=====
-    // 后台编辑后调用 AppearanceOverlayStorage.reloadAnimeList() 刷新内存白名单。
+    // 按 itemId 从服务端 WZ 解析物品真实名称（与旧版商城一致），WZ 缺失时回退到 DB 手填名。
+    private static String resolveItemName(int itemId, String fallback) {
+        try {
+            String name = ItemInformationProvider.getInstance().getName(itemId);
+            if (name != null && !name.isBlank()) {
+                return name;
+            }
+        } catch (Exception ignored) {
+            // 解析失败时回退到 fallback
+        }
+        return fallback != null ? fallback : "";
+    }
+
+    // ===== 动漫皮肤管理（cashshop_window_anime）=====
+    // 后台编辑后调用 AppearanceOverlayStorage.reloadAnimeList() 刷新内存列表。
 
     @Tag(name = "/cashShop/" + ApiConstant.LATEST)
-    @Operation(summary = "查询动漫皮肤白名单")
+    @Operation(summary = "查询动漫皮肤列表")
     @GetMapping("/" + ApiConstant.LATEST + "/animeList")
     public ResultBody<List<Map<String, Object>>> getAnimeList() {
         List<Map<String, Object>> list = new ArrayList<>();
@@ -227,10 +253,11 @@ public class CashShopController {
              PreparedStatement ps = con.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
+                int itemId = rs.getInt("item_id");
                 Map<String, Object> row = new LinkedHashMap<>();
                 row.put("id", rs.getLong("id"));
-                row.put("itemId", rs.getInt("item_id"));
-                row.put("itemName", rs.getString("item_name"));
+                row.put("itemId", itemId);
+                row.put("itemName", resolveItemName(itemId, rs.getString("item_name")));
                 row.put("sortOrder", rs.getInt("sort_order"));
                 row.put("onSale", rs.getInt("on_sale"));
                 row.put("remark", rs.getString("remark"));
@@ -243,14 +270,18 @@ public class CashShopController {
     }
 
     @Tag(name = "/cashShop/" + ApiConstant.LATEST)
-    @Operation(summary = "新增动漫皮肤白名单")
+    @Operation(summary = "新增动漫皮肤")
     @PostMapping("/" + ApiConstant.LATEST + "/animeList")
     public ResultBody<Object> createAnime(@RequestBody Map<String, Object> body) {
+        int newItemId = asInt(body.get("itemId"), 0);
+        if (animeItemExists(newItemId, null)) {
+            return ResultBody.error((HttpServletRequest) null, "新增失败：物品ID " + newItemId + " 已存在，请勿重复添加");
+        }
         String sql = "INSERT INTO cashshop_window_anime (item_id, item_name, sort_order, on_sale, remark) VALUES (?,?,?,?,?)";
         try (Connection con = DatabaseConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, asInt(body.get("itemId"), 0));
-            ps.setString(2, asStr(body.get("itemName"), ""));
+            ps.setString(2, resolveItemName(newItemId, asStr(body.get("itemName"), "")));
             ps.setInt(3, asInt(body.get("sortOrder"), 0));
             ps.setInt(4, asInt(body.get("onSale"), 1));
             ps.setString(5, asStr(body.get("remark"), ""));
@@ -264,15 +295,19 @@ public class CashShopController {
     }
 
     @Tag(name = "/cashShop/" + ApiConstant.LATEST)
-    @Operation(summary = "更新动漫皮肤白名单")
+    @Operation(summary = "更新动漫皮肤")
     @PutMapping("/" + ApiConstant.LATEST + "/animeList/{id}")
     public ResultBody<Object> updateAnime(@PathVariable("id") Long id,
                                           @RequestBody Map<String, Object> body) {
+        int newItemId = asInt(body.get("itemId"), 0);
+        if (animeItemExists(newItemId, id)) {
+            return ResultBody.error((HttpServletRequest) null, "更新失败：物品ID " + newItemId + " 已被其他条目占用");
+        }
         String sql = "UPDATE cashshop_window_anime SET item_id=?, item_name=?, sort_order=?, on_sale=?, remark=? WHERE id=?";
         try (Connection con = DatabaseConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, asInt(body.get("itemId"), 0));
-            ps.setString(2, asStr(body.get("itemName"), ""));
+            ps.setString(2, resolveItemName(newItemId, asStr(body.get("itemName"), "")));
             ps.setInt(3, asInt(body.get("sortOrder"), 0));
             ps.setInt(4, asInt(body.get("onSale"), 1));
             ps.setString(5, asStr(body.get("remark"), ""));
@@ -287,9 +322,27 @@ public class CashShopController {
     }
 
     @Tag(name = "/cashShop/" + ApiConstant.LATEST)
-    @Operation(summary = "删除动漫皮肤白名单")
+    @Operation(summary = "删除动漫皮肤")
     @DeleteMapping("/" + ApiConstant.LATEST + "/animeList/{id}")
     public ResultBody<Object> deleteAnime(@PathVariable("id") Long id) {
+        // 先查出该条目的 item_id，并检查是否仍被玩家引用（已拥有 / 正在装备）。
+        // 若被引用则拒绝删除：避免已拥有玩家的幻化状态悬空或 APPLY 链路异常。
+        int targetItemId = 0;
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement("SELECT item_id FROM cashshop_window_anime WHERE id=?")) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) targetItemId = rs.getInt("item_id");
+            }
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "删除失败：" + e.getMessage());
+        }
+        if (targetItemId > 0) {
+            String inUse = animeInUseReason(targetItemId);
+            if (inUse != null) {
+                return ResultBody.error((HttpServletRequest) null, inUse);
+            }
+        }
         try (Connection con = DatabaseConnection.getConnection();
              PreparedStatement ps = con.prepareStatement("DELETE FROM cashshop_window_anime WHERE id=?")) {
             ps.setLong(1, id);
@@ -300,5 +353,74 @@ public class CashShopController {
         org.gms.server.beauty.AppearanceOverlayStorage.reloadAnimeList();
         org.gms.server.CashShopWindowCatalog.reload(); // 同步刷新购买目录，使上/下架立即生效
         return ResultBody.success();
+    }
+
+    // 检查 cashshop_window_item 中同一 (tab, cat) 下是否已存在相同 item_id（防止重复添加/编辑撞号）。
+    // excludeId != null 时排除该行自身（编辑场景）。返回 true = 已存在。
+    private static boolean windowItemExists(int tab, int cat, int itemId, Long excludeId) {
+        if (itemId <= 0) return false;
+        String sql = excludeId == null
+                ? "SELECT 1 FROM cashshop_window_item WHERE tab=? AND cat=? AND item_id=? LIMIT 1"
+                : "SELECT 1 FROM cashshop_window_item WHERE tab=? AND cat=? AND item_id=? AND id<>? LIMIT 1";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, tab);
+            ps.setInt(2, cat);
+            ps.setInt(3, itemId);
+            if (excludeId != null) ps.setLong(4, excludeId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            log.error("windowItemExists 查询失败 tab={} cat={} itemId={}", tab, cat, itemId, e);
+            return false;
+        }
+    }
+
+    // 检查 cashshop_window_anime 是否已存在相同 item_id（动漫皮肤全表唯一）。
+    // excludeId != null 时排除该行自身（编辑场景）。返回 true = 已存在。
+    private static boolean animeItemExists(int itemId, Long excludeId) {
+        if (itemId <= 0) return false;
+        String sql = excludeId == null
+                ? "SELECT 1 FROM cashshop_window_anime WHERE item_id=? LIMIT 1"
+                : "SELECT 1 FROM cashshop_window_anime WHERE item_id=? AND id<>? LIMIT 1";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, itemId);
+            if (excludeId != null) ps.setLong(2, excludeId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            log.error("animeItemExists 查询失败 itemId={}", itemId, e);
+            return false;
+        }
+    }
+
+    // 动漫皮肤是否被玩家引用。返回 null = 未被引用可删除；否则返回拒绝原因。
+    private static String animeInUseReason(int itemId) {
+        try (Connection con = DatabaseConnection.getConnection()) {
+            try (PreparedStatement ps = con.prepareStatement(
+                    "SELECT COUNT(*) FROM characters WHERE anime_owned IS NOT NULL AND FIND_IN_SET(?, anime_owned) > 0")) {
+                ps.setInt(1, itemId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next() && rs.getInt(1) > 0) {
+                        return "删除失败：该动漫皮肤已被 " + rs.getInt(1) + " 名玩家拥有，请先下架而不是删除";
+                    }
+                }
+            }
+            try (PreparedStatement ps = con.prepareStatement(
+                    "SELECT COUNT(*) FROM char_appearance WHERE anime_cap_overlay=?")) {
+                ps.setInt(1, itemId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next() && rs.getInt(1) > 0) {
+                        return "删除失败：该动漫皮肤正被 " + rs.getInt(1) + " 名玩家装备，请先下架而不是删除";
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            log.error("animeInUseReason 查询失败 itemId={}", itemId, e);
+        }
+        return null;
     }
 }
