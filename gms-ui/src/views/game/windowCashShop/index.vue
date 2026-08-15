@@ -2,7 +2,7 @@
   <div class="container">
     <Breadcrumb />
     <a-card class="general-card" title="窗口化商城管理">
-      <a-tabs type="card-gutter" :default-active-key="'items'">
+      <a-tabs lazy-load destroy-on-hide type="card-gutter" :default-active-key="'items'">
         <a-tab-pane key="items" title="商品货架">
           <a-space wrap class="toolbar">
             <a-button type="primary" @click="showItemForm(null)">新增商品</a-button>
@@ -18,9 +18,24 @@
             <span class="tip">分类与游戏内商城一致：一级分类（装备/消耗/设置/宠物/活动）+ 二级分类（帽子/脸饰…）。</span>
           </a-space>
 
-          <a-tabs v-model:active-key="topTab" type="line" class="top-tabs" @change="onTopTabChange">
+          <a-tabs
+            lazy-load
+            destroy-on-hide
+            v-model:active-key="topTab"
+            type="line"
+            class="top-tabs"
+            @change="onTopTabChange"
+          >
             <a-tab-pane v-for="t in topTabs" :key="t.id" :title="t.name">
-              <a-tabs v-if="subCats.length" v-model:active-key="subCat" type="text" class="sub-tabs" @change="onSubCatChange">
+              <a-tabs
+                lazy-load
+                destroy-on-hide
+                v-if="subCats.length"
+                v-model:active-key="subCat"
+                type="text"
+                class="sub-tabs"
+                @change="onSubCatChange"
+              >
                 <a-tab-pane v-for="c in subCats" :key="c.cat" :title="c.name">
                   <a-table
                     :data="currentItems"
@@ -33,21 +48,18 @@
                   >
                     <template #columns>
                       <a-table-column title="ID" data-index="id" align="center" :width="80" />
-                      <a-table-column title="物品ID" data-index="itemId" align="center" :width="100" />
-                      <a-table-column title="名称" align="center" :width="230">
+                      <a-table-column title="物品图标" align="center" :width="70">
                         <template #cell="{ record }">
-                          <a-popover trigger="hover" position="right">
-                            <template #content>
-                              <div class="pop-icon">
-                                <img :src="getIconUrl('item', record.itemId)" alt="" @error="hideImg" />
-                              </div>
-                            </template>
-                            <span class="name-cell">
-                              <span class="cell-name">{{ record.itemName || record.itemId }}</span>
-                            </span>
-                          </a-popover>
+                          <img
+                            :src="getIconUrl('item', record.itemId)"
+                            :alt="record.itemId"
+                            class="cell-icon"
+                            @error="hideImg"
+                          />
                         </template>
                       </a-table-column>
+                      <a-table-column title="物品ID" data-index="itemId" align="center" :width="100" />
+                      <a-table-column title="物品名称" data-index="itemName" align="center" :width="180" />
                       <a-table-column title="售价" data-index="price" align="center" :width="80" />
                       <a-table-column title="数量" data-index="count" align="center" :width="70" />
                       <a-table-column title="有效期" align="center" :width="80">
@@ -118,21 +130,18 @@
           >
             <template #columns>
               <a-table-column title="ID" data-index="id" align="center" :width="80" />
-              <a-table-column title="物品ID" data-index="itemId" align="center" :width="100" />
-              <a-table-column title="名称" align="center" :width="230">
+              <a-table-column title="物品图标" align="center" :width="70">
                 <template #cell="{ record }">
-                  <a-popover trigger="hover" position="right">
-                    <template #content>
-                      <div class="pop-icon">
-                        <img :src="getIconUrl('item', record.itemId)" alt="" @error="hideImg" />
-                      </div>
-                    </template>
-                    <span class="name-cell">
-                      <span class="cell-name">{{ record.itemName || record.itemId }}</span>
-                    </span>
-                  </a-popover>
+                  <img
+                    :src="getIconUrl('item', record.itemId)"
+                    :alt="record.itemId"
+                    class="cell-icon"
+                    @error="hideImg"
+                  />
                 </template>
               </a-table-column>
+              <a-table-column title="物品ID" data-index="itemId" align="center" :width="100" />
+              <a-table-column title="物品名称" data-index="itemName" align="center" :width="180" />
               <a-table-column title="排序" data-index="sortOrder" align="center" :width="80" />
               <a-table-column title="上架" align="center" :width="80">
                 <template #cell="{ record }">
@@ -597,23 +606,10 @@
   .sub-tabs {
     margin-top: 4px;
   }
-  .name-cell {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
   .cell-icon {
     width: 32px;
     height: 32px;
     object-fit: contain;
-    vertical-align: middle;
-  }
-  .cell-name {
-    display: inline-block;
-    max-width: 180px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     vertical-align: middle;
   }
   .item-opt {
@@ -636,13 +632,6 @@
     .io-name {
       flex: 1;
       text-align: left;
-    }
-  }
-  .pop-icon {
-    img {
-      width: 64px;
-      height: 64px;
-      object-fit: contain;
     }
   }
 </style>
