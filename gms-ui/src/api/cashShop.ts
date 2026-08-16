@@ -120,3 +120,34 @@ export function updateAnime(id: number, data: animeItemState) {
 export function deleteAnime(id: number) {
   return axios.delete(`/cashShop/v1/animeList/${id}`);
 }
+
+// ===== 美发外观（cashshop_window_beauty：发型/脸型/肤色）=====
+export interface beautyItemState {
+  id?: number;
+  itemId: number;
+  type: number;          // 0=发型 1=脸型 2=肤色
+  itemName?: string;
+  priceType?: number;    // 0=点券(NX_CREDIT) 1=抵用券(MAPLE_POINT) 2=指定道具
+  payItem?: number;
+  payQty?: number;
+  gender?: number;       // 0=男 1=女 2=通用
+  sortOrder?: number;
+  onSale?: number;
+  remark?: string;
+}
+
+export function getBeautyList() {
+  return axios.get('/cashShop/v1/beautyList');
+}
+
+export function createBeauty(data: beautyItemState) {
+  return axios.post('/cashShop/v1/beautyList', data);
+}
+
+export function updateBeauty(id: number, data: beautyItemState) {
+  return axios.put(`/cashShop/v1/beautyList/${id}`, data);
+}
+
+export function deleteBeauty(id: number) {
+  return axios.delete(`/cashShop/v1/beautyList/${id}`);
+}

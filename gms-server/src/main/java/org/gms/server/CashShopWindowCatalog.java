@@ -49,6 +49,14 @@ public final class CashShopWindowCatalog {
     private static final int ANIME_PAY_QTY = 1;         // 扣除 1 个
     private static final int ANIME_BUY_COUNT = 1;       // 购买发放数量
 
+    // 美发外观（发型/脸型/肤色）购买：目录 tab=98，cat 0/1/2 = 发型/脸型/肤色。
+    // 商品来自 cashshop_window_beauty 表（后台管理），购买后写 characters.anime_owned
+    // （与动漫皮肤共用同一个"已拥有外观ID"列表），应用时 setHair/setFace/setSkinColor。
+    private static final int BEAUTY_TAB = 98;
+    private static final int BEAUTY_CAT_HAIR = 0;       // 发型
+    private static final int BEAUTY_CAT_FACE = 1;       // 脸型
+    private static final int BEAUTY_CAT_SKIN = 2;       // 肤色
+
     public static final class Entry {
         public final int itemId;
         public final int price;
@@ -166,6 +174,33 @@ public final class CashShopWindowCatalog {
                     }
                 }
             }
+            // 美发外观（发型/脸型/肤色）：从 cashshop_window_beauty 表加载，type 映射 cat。
+            // 固定以 priceType=2 扣除 payItem x payQty，复用现有 handleBuy / tryCharge 的道具扣除校验。
+            try (PreparedStatement ps3 = con.prepareStatement(
+                    "SELECT item_id, type, item_name, price_type, pay_item, pay_qty, gender "
+                            + "FROM cashshop_window_beauty WHERE on_sale = 1 "
+                            + "ORDER BY type, sort_order, id")) {
+                try (ResultSet rs3 = ps3.executeQuery()) {
+                    while (rs3.next()) {
+                        int itemId = rs3.getInt("item_id");
+                        int type = rs3.getInt("type");
+                        int cat = (type == 1) ? BEAUTY_CAT_FACE : (type == 2) ? BEAUTY_CAT_SKIN : BEAUTY_CAT_HAIR;
+                        Entry e = new Entry(
+                                itemId,
+                                0,                     // price(NX) 为 0，纯扣道具
+                                ANIME_BUY_COUNT,
+                                BEAUTY_TAB,
+                                cat,
+                                rs3.getString("item_name"),
+                                rs3.getInt("price_type"),
+                                rs3.getInt("pay_item"),
+                                rs3.getInt("pay_qty"),
+                                rs3.getInt("gender"));
+                        byItem.put(itemId, e);
+                        all.add(e);
+                    }
+                }
+            }
             return true;
         } catch (Exception e) {
             log.error("CashShopWindow: failed to load catalogue from DB", e);
@@ -224,6 +259,18 @@ public final class CashShopWindowCatalog {
     public boolean isAnime(int itemId) {
         Entry e = byItem.get(itemId);
         return e != null && e.tab == ANIME_TAB;
+    }
+
+    // 该 itemId 是否为美发外观（发型/脸型/肤色）购买条目：在目录中以独立 BEAUTY_TAB 标记。
+    public boolean isBeauty(int itemId) {
+        Entry e = byItem.get(itemId);
+        return e != null && e.tab == BEAUTY_TAB;
+    }
+
+    // 根据美发外观 ID 返回其购买条目（应用时需要知道 type 以决定 setHair/setFace/setSkinColor）。
+    public Entry getBeauty(int itemId) {
+        Entry e = byItem.get(itemId);
+        return (e != null && e.tab == BEAUTY_TAB) ? e : null;
     }
 
     public List<Entry> getByCategory(int tab, int cat) {

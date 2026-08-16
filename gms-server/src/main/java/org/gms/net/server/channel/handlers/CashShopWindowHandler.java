@@ -34,6 +34,8 @@
 package org.gms.net.server.channel.handlers;
 
 import org.gms.client.Client;
+import org.gms.client.SkinColor;
+import org.gms.client.Stat;
 import org.gms.net.AbstractPacketHandler;
 import org.gms.net.opcodes.RecvOpcode;
 import org.gms.net.opcodes.SendOpcode;
@@ -42,6 +44,7 @@ import org.gms.net.packet.OutPacket;
 import org.gms.server.CashShop;
 import org.gms.server.CashShopWindowCatalog;
 import org.gms.util.DatabaseConnection;
+import org.gms.util.PacketCreator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -59,6 +62,10 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
     private static final int ACT_REQUEST_CATEGORY = 3;
     private static final int ACT_OPEN = 4;
     private static final int ACT_REQUEST_OWNED = 5;
+    // 新增：商城"高级美容"下应用已购买的美发外观（发型/脸型/肤色）。
+    private static final int ACT_APPLY_OWNED = 6;
+    // 新增：商城"皮肤幻化"下应用/还原动漫皮肤（替代原 0x174 ACTION_APPLY_ANIME；美容院窗口已废弃）。
+    private static final int ACT_APPLY_ANIME = 7;
 
     private static final int RESP_OPEN = 0;
     private static final int RESP_CATALOG = 1;
@@ -69,12 +76,17 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
     // 新增：在 OPEN 序列末尾推送当前商品版本号，客户端据此决定是否重拉全量（向后兼容：老客户端忽略未知 resp）。
     private static final int RESP_VERSION = 6;
     private static final int RESP_ANIME_OWNED = 7;
+    // 应用已购买美发外观的结果：byte code, int itemId（0=成功 1=未拥有 2=非法外观 3=性别不符）
+    private static final int RESP_APPLY_OWNED = 8;
+    // 应用动漫皮肤的结果：byte code, int itemId（0=成功 1=未拥有 2=非法外观）
+    private static final int RESP_APPLY_ANIME = 9;
 
     // buy result codes, aligned with client kBuyMsg
     private static final int CODE_OK = 0;
     private static final int CODE_NO_NX = 1;
     private static final int CODE_UNKNOWN_ITEM = 2;
     private static final int CODE_INV_FULL = 3;
+    private static final int CODE_ALREADY = 7;     // 外观已拥有，禁止重复购买
     private static final int CODE_INVALID_CART = 6;
 
     @Override
@@ -96,6 +108,8 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
             case ACT_BUY -> handleBuy(c, p.readInt());
             case ACT_BUY_CART -> handleBuyCart(c, p);
             case ACT_REQUEST_OWNED -> sendAnimeOwned(c);
+            case ACT_APPLY_OWNED -> handleApplyOwned(c, p.readInt());
+            case ACT_APPLY_ANIME -> handleApplyAnime(c, p.readInt());
             default -> log.warn("CashShopWindow: unknown action {}", action);
         }
     }
@@ -189,19 +203,27 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
     }
 
     private void handleBuy(Client c, int itemId) {
-        CashShopWindowCatalog.Entry e = CashShopWindowCatalog.getInstance().getByItem(itemId);
+        CashShopWindowCatalog catalog = CashShopWindowCatalog.getInstance();
+        CashShopWindowCatalog.Entry e = catalog.getByItem(itemId);
         if (e == null) {
             sendBuyResult(c, CODE_UNKNOWN_ITEM, itemId);
+            return;
+        }
+        boolean animeOrBeauty = catalog.isAnime(itemId) || catalog.isBeauty(itemId);
+        // 已拥有的外观不应重复购买（避免先扣费再退款）。
+        if (animeOrBeauty && c.getPlayer().ownsAnimeSkin(itemId)) {
+            sendBuyResult(c, CODE_ALREADY, itemId);
             return;
         }
         if (!tryCharge(c, e)) {
             sendBuyResult(c, CODE_NO_NX, itemId);
             return;
         }
-        // 动漫皮肤（幻化）：不向背包下发道具，只写 characters.anime_owned 记录 + 下发给客户端。
-        if (CashShopWindowCatalog.getInstance().isAnime(itemId)) {
+        // 动漫皮肤（幻化）/ 美发外观（发型/脸型/肤色）：不向背包下发道具，只写 characters.anime_owned
+        // 记录（两者共用同一"已拥有外观ID"列表）+ 下发给客户端。应用时再真正穿戴。
+        if (animeOrBeauty) {
             c.getPlayer().addAnimeSkinOwned(itemId);
-            c.getPlayer().saveCharToDB();
+            c.getPlayer().saveCharToDB();   // 落库（含 4300020 等道具扣减）
             persistCash(c);
             sendBuyResult(c, CODE_OK, itemId);
             sendCash(c);
@@ -215,6 +237,7 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
             sendBuyResult(c, CODE_INV_FULL, itemId);
             return;
         }
+        c.getPlayer().saveCharToDB();       // 普通道具购买：显式落库背包（含指定道具扣减/下发）
         persistCash(c);
         sendBuyResult(c, CODE_OK, itemId);
         sendCash(c); // refresh client balance after a successful purchase
@@ -222,12 +245,11 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
 
     private void handleBuyCart(Client c, InPacket p) {
         int n = p.readByte() & 0xFF;
-        if (n <= 0 || n > 255) {
+        if (n <= 0) {
             sendBuyCartResult(c, CODE_INVALID_CART, 0, 0, 0);
             return;
         }
         CashShopWindowCatalog.Entry[] entries = new CashShopWindowCatalog.Entry[n];
-        boolean[] paidByItem = new boolean[n];
         int totalNx = 0;
         for (int i = 0; i < n; i++) {
             int id = p.readInt();
@@ -237,7 +259,7 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
                 return;
             }
             entries[i] = e;
-            if (e.priceType == 0) { // 仅 NX_PREPAID 参与购物车总价校验
+            if (e.priceType == 0) { // 仅点券(NX_CREDIT)参与购物车总价显示
                 totalNx += e.price;
             }
         }
@@ -254,6 +276,7 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
                 return;
             }
         }
+        c.getPlayer().saveCharToDB();   // 购物车结算：显式落库背包（含指定道具扣减/下发）
         persistCash(c);
         sendBuyCartResult(c, CODE_OK, 0, n, totalNx);
         sendCash(c); // refresh client balance after a successful purchase
@@ -275,11 +298,11 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
                 }
                 c.getAbstractPlayerInteraction().gainItem(e.payItem, (short) -e.payQty, false, true);
                 return true;
-            default: // 0 = NX_PREPAID
-                if (cs.getCash(CashShop.NX_PREPAID) < e.price) {
+            default: // 0 = 点券(NX_CREDIT)
+                if (cs.getCash(CashShop.NX_CREDIT) < e.price) {
                     return false;
                 }
-                cs.gainCash(CashShop.NX_PREPAID, -e.price);
+                cs.gainCash(CashShop.NX_CREDIT, -e.price);
                 return true;
         }
     }
@@ -307,7 +330,7 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
         } else if (e.priceType == 2) {
             c.getAbstractPlayerInteraction().gainItem(e.payItem, (short) e.payQty, false, true);
         } else {
-            cs.gainCash(CashShop.NX_PREPAID, e.price);
+            cs.gainCash(CashShop.NX_CREDIT, e.price);
         }
     }
 
@@ -351,6 +374,87 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
         for (int id : owned) {
             out.writeInt(id);
         }
+        c.sendPacket(out);
+    }
+
+    // 应用已购买的美发外观（发型/脸型/肤色）：校验拥有 + 合法性 + 性别，然后真正穿戴并广播。
+    // 参考 BeautyHandler.handleApply 的 HAIR/FACE/SKIN 分支（setHair/setFace/setSkinColor + updateCharLook）。
+    private void handleApplyOwned(Client c, int itemId) {
+        var chr = c.getPlayer();
+        CashShopWindowCatalog.Entry e = CashShopWindowCatalog.getInstance().getBeauty(itemId);
+        if (e == null) {
+            sendApplyOwnedResult(c, 2, itemId);   // 非法外观
+            return;
+        }
+        if (!chr.ownsAnimeSkin(itemId)) {
+            sendApplyOwnedResult(c, 1, itemId);   // 未拥有
+            return;
+        }
+        // 性别校验：gender 0=男 1=女 2=通用；指定性别且不符则拒绝。
+        int gender = chr.getGender();
+        if (e.gender != 2 && e.gender != gender) {
+            sendApplyOwnedResult(c, 3, itemId);   // 性别不符
+            return;
+        }
+        int cat = e.cat;   // 0=发型 1=脸型 2=肤色（与 CashShopWindowCatalog BEAUTY_CAT_* 对齐）
+        if (cat == 1) {
+            chr.setFace(itemId);
+            chr.updateSingleStat(Stat.FACE, itemId);
+        } else if (cat == 2) {
+            SkinColor sc = SkinColor.getById(itemId);
+            if (sc == null) {
+                sendApplyOwnedResult(c, 2, itemId);
+                return;
+            }
+            chr.setSkinColor(sc);
+            chr.updateSingleStat(Stat.SKIN, itemId);
+        } else { // 发型（cat==0）
+            chr.setHair(itemId);
+            chr.updateSingleStat(Stat.HAIR, itemId);
+        }
+        // 广播新外观给同图其他人，并让本地客户端重建 Avatar。
+        c.sendPacket(PacketCreator.updateCharLook(c, chr));
+        chr.equipChanged();
+        sendApplyOwnedResult(c, 0, itemId);
+        log.info("CashShopWindow: apply beauty itemId={} cat={} for {}", itemId, cat, chr.getName());
+    }
+
+    private void sendApplyOwnedResult(Client c, int code, int itemId) {
+        OutPacket out = OutPacket.create(SendOpcode.CASH_SHOP_WINDOW_SYNC);
+        out.writeByte(RESP_APPLY_OWNED);
+        out.writeByte((byte) code);
+        out.writeInt(itemId);
+        c.sendPacket(out);
+    }
+
+    // 应用/还原动漫皮肤（替代原 0x174 ACTION_APPLY_ANIME=5，美容院窗口已废弃、全部走商城）。
+    // itemId==0 表示还原（清除动漫皮肤覆盖）；其余必须是已拥有的幻化皮肤（防作弊）。
+    // 参考原 BeautyHandler.handleApplyAnime：setAnimeCapOverlay + updateCharLook + equipChanged 广播。
+    private void handleApplyAnime(Client c, int itemId) {
+        var chr = c.getPlayer();
+        if (itemId != 0) {
+            if (!CashShopWindowCatalog.getInstance().isAnime(itemId)) {
+                sendApplyAnimeResult(c, 2, itemId);   // 非法外观
+                return;
+            }
+            if (!chr.ownsAnimeSkin(itemId)) {
+                sendApplyAnimeResult(c, 1, itemId);   // 未拥有
+                return;
+            }
+        }
+        chr.setAnimeCapOverlay(itemId);
+        c.sendPacket(PacketCreator.updateCharLook(c, chr));
+        chr.updateSingleStat(Stat.HAIR, chr.getHair());
+        chr.equipChanged();  // 广播新外观给同图其他人
+        sendApplyAnimeResult(c, 0, itemId);
+        log.info("CashShopWindow: apply anime itemId={} for {}", itemId, chr.getName());
+    }
+
+    private void sendApplyAnimeResult(Client c, int code, int itemId) {
+        OutPacket out = OutPacket.create(SendOpcode.CASH_SHOP_WINDOW_SYNC);
+        out.writeByte(RESP_APPLY_ANIME);
+        out.writeByte((byte) code);
+        out.writeInt(itemId);
         c.sendPacket(out);
     }
 

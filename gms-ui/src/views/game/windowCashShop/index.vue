@@ -160,6 +160,60 @@
             </template>
           </a-table>
         </a-tab-pane>
+
+        <a-tab-pane key="beauty" title="美发外观">
+          <a-space wrap class="toolbar">
+            <a-button type="primary" @click="showBeautyForm(null)">新增美发外观</a-button>
+            <a-button @click="loadBeauty">刷新</a-button>
+            <span class="tip">发型/脸型/肤色在游戏内「高级美容」tab下按类型分三个子分类展示；支付可配置为点券或指定道具。</span>
+          </a-space>
+          <a-table
+            :data="beautyTable"
+            :loading="beautyLoading"
+            row-key="id"
+            :pagination="{ pageSize: 20 }"
+            :bordered="{ cell: true }"
+            style="margin-top: 12px"
+          >
+            <template #columns>
+              <a-table-column title="ID" data-index="id" align="center" :width="60" />
+              <a-table-column title="类型" align="center" :width="70">
+                <template #cell="{ record }">
+                  <a-tag :color="beautyTypeColor(record.type)">{{ beautyTypeName(record.type) }}</a-tag>
+                </template>
+              </a-table-column>
+              <a-table-column title="外观ID" data-index="itemId" align="center" :width="100" />
+              <a-table-column title="名称" data-index="itemName" align="center" :width="160" />
+              <a-table-column title="性别" align="center" :width="70">
+                <template #cell="{ record }">
+                  {{ record.gender === 0 ? '男' : record.gender === 1 ? '女' : '通用' }}
+                </template>
+              </a-table-column>
+              <a-table-column title="支付" align="center" :width="140">
+                <template #cell="{ record }">
+                  <span v-if="record.priceType === 2">{{ record.payItem }} x{{ record.payQty }}</span>
+                  <span v-else-if="record.priceType === 1">点券</span>
+                  <span v-else>NX</span>
+                </template>
+              </a-table-column>
+              <a-table-column title="排序" data-index="sortOrder" align="center" :width="70" />
+              <a-table-column title="上架" align="center" :width="70">
+                <template #cell="{ record }">
+                  <a-tag v-if="record.onSale" color="green">上架</a-tag>
+                  <a-tag v-else color="red">下架</a-tag>
+                </template>
+              </a-table-column>
+              <a-table-column title="操作" align="center" :width="160">
+                <template #cell="{ record }">
+                  <a-button type="text" size="mini" @click="showBeautyForm(record)">编辑</a-button>
+                  <a-popconfirm content="确认删除?" @ok="removeBeauty(record)">
+                    <a-button type="text" size="mini" status="danger">删除</a-button>
+                  </a-popconfirm>
+                </template>
+              </a-table-column>
+            </template>
+          </a-table>
+        </a-tab-pane>
       </a-tabs>
     </a-card>
 
@@ -271,6 +325,56 @@
         <a-form-item label="备注"><a-input v-model="animeForm.remark" /></a-form-item>
       </a-form>
     </a-modal>
+
+    <!-- 美发外观编辑弹窗 -->
+    <a-modal
+      v-model:visible="beautyFormVisible"
+      :ok-loading="beautyFormLoading"
+      :on-before-ok="handleBeautyBeforeOk"
+      title="美发外观编辑"
+      :width="560"
+    >
+      <a-form :model="beautyForm" layout="vertical">
+        <a-form-item label="类型">
+          <a-radio-group v-model="beautyForm.type">
+            <a-radio :value="0">发型</a-radio>
+            <a-radio :value="1">脸型</a-radio>
+            <a-radio :value="2">肤色</a-radio>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item label="外观ID（发型30000000/31000000、脸型20000000/21000000、肤色0~3）">
+          <a-input-number v-model="beautyForm.itemId" style="width: 100%" :min="0" />
+        </a-form-item>
+        <a-form-item label="名称（手动录入，如“波波头”）">
+          <a-input v-model="beautyForm.itemName" />
+        </a-form-item>
+        <a-form-item label="性别">
+          <a-radio-group v-model="beautyForm.gender">
+            <a-radio :value="0">男</a-radio>
+            <a-radio :value="1">女</a-radio>
+            <a-radio :value="2">通用</a-radio>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item label="支付方式">
+          <a-radio-group v-model="beautyForm.priceType">
+            <a-radio :value="0">点券</a-radio>
+            <a-radio :value="1">抵用券</a-radio>
+            <a-radio :value="2">指定道具</a-radio>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item v-if="beautyForm.priceType === 2" label="消耗道具ID / 数量">
+          <a-space>
+            <a-input-number v-model="beautyForm.payItem" placeholder="道具ID（如4300020）" style="width: 200px" :min="0" />
+            <a-input-number v-model="beautyForm.payQty" placeholder="数量" style="width: 100px" :min="1" />
+          </a-space>
+        </a-form-item>
+        <a-form-item label="排序"><a-input-number v-model="beautyForm.sortOrder" style="width: 100%" /></a-form-item>
+        <a-form-item label="上架">
+          <a-switch v-model="beautyForm.onSale" :checked-value="1" :unchecked-value="0" />
+        </a-form-item>
+        <a-form-item label="备注"><a-input v-model="beautyForm.remark" /></a-form-item>
+      </a-form>
+    </a-modal>
   </div>
 </template>
 
@@ -279,14 +383,19 @@
   import useLoading from '@/hooks/loading';
   import {
     animeItemState,
+    beautyItemState,
     createAnime,
+    createBeauty,
     createWindowItem,
     deleteAnime,
+    deleteBeauty,
     deleteWindowItem,
     getAnimeList,
+    getBeautyList,
     getWindowItems,
     reloadWindowItems,
     updateAnime,
+    updateBeauty,
     updateWindowItem,
     windowItemState,
   } from '@/api/cashShop';
@@ -512,6 +621,87 @@
   const animeEditId = ref<number | null>(null);
   const animeItemOptions = ref<any[]>([]);
 
+  // ===== 美发外观（发型/脸型/肤色）=====
+  const { loading: beautyLoading, setLoading: setBeautyLoading } = useLoading(false);
+  const beautyTable = ref<beautyItemState[]>([]);
+  const beautyFormVisible = ref(false);
+  const beautyFormLoading = ref(false);
+  const beautyForm = ref<beautyItemState>({
+    itemId: 0, type: 0, itemName: '', priceType: 2, payItem: 0, payQty: 1, gender: 2, sortOrder: 0, onSale: 1, remark: '',
+  });
+  const beautyEditId = ref<number | null>(null);
+
+  const beautyTypeName = (t: number) => (t === 1 ? '脸型' : t === 2 ? '肤色' : '发型');
+  const beautyTypeColor = (t: number) => (t === 1 ? 'blue' : t === 2 ? 'green' : 'orange');
+
+  const loadBeauty = async () => {
+    setBeautyLoading(true);
+    try {
+      const { data } = await getBeautyList();
+      beautyTable.value = (data as any[]) ?? [];
+    } finally {
+      setBeautyLoading(false);
+    }
+  };
+
+  const showBeautyForm = (row: beautyItemState | null) => {
+    if (row) {
+      beautyEditId.value = row.id ?? null;
+      beautyForm.value = {
+        itemId: row.itemId,
+        type: row.type ?? 0,
+        itemName: row.itemName ?? '',
+        priceType: row.priceType ?? 2,
+        payItem: row.payItem ?? 0,
+        payQty: row.payQty ?? 1,
+        gender: row.gender ?? 2,
+        sortOrder: row.sortOrder ?? 0,
+        onSale: row.onSale ?? 1,
+        remark: row.remark ?? '',
+      };
+    } else {
+      beautyEditId.value = null;
+      beautyForm.value = {
+        itemId: 0, type: 0, itemName: '', priceType: 2, payItem: 0, payQty: 1, gender: 2, sortOrder: 0, onSale: 1, remark: '',
+      };
+    }
+    beautyFormVisible.value = true;
+  };
+
+  const handleBeautyBeforeOk = async () => {
+    if (!beautyForm.value.itemName) {
+      Message.warning('请填写名称');
+      return false;
+    }
+    beautyFormLoading.value = true;
+    try {
+      if (beautyEditId.value != null) {
+        await updateBeauty(beautyEditId.value, beautyForm.value);
+      } else {
+        await createBeauty(beautyForm.value);
+      }
+      Message.success('保存成功');
+      await loadBeauty();
+      return true;
+    } catch (e: any) {
+      Message.error(e?.message || '保存失败');
+      return false;
+    } finally {
+      beautyFormLoading.value = false;
+    }
+  };
+
+  const removeBeauty = async (row: beautyItemState) => {
+    if (!row.id) return;
+    try {
+      await deleteBeauty(row.id);
+      Message.success('删除成功');
+      await loadBeauty();
+    } catch (e: any) {
+      Message.error(e?.message || '删除失败');
+    }
+  };
+
   const showAnimeForm = (row: animeItemState | null) => {
     animeItemOptions.value = [];
     if (row) {
@@ -584,6 +774,7 @@
 
   loadItems();
   loadAnime();
+  loadBeauty();
 </script>
 
 <script lang="ts">

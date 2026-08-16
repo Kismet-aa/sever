@@ -355,6 +355,177 @@ public class CashShopController {
         return ResultBody.success();
     }
 
+    // ===== 美发外观管理（cashshop_window_beauty：发型/脸型/肤色）=====
+    // 后台编辑后调用 CashShopWindowCatalog.reload() 刷新商城购买目录（BEAUTY_TAB=98）。
+    private static final int BEAUTY_TYPE_HAIR = 0;
+    private static final int BEAUTY_TYPE_FACE = 1;
+    private static final int BEAUTY_TYPE_SKIN = 2;
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "查询美发外观列表")
+    @GetMapping("/" + ApiConstant.LATEST + "/beautyList")
+    public ResultBody<List<Map<String, Object>>> getBeautyList() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        String sql = "SELECT id, item_id, type, item_name, price_type, pay_item, pay_qty, gender, sort_order, on_sale, remark "
+                + "FROM cashshop_window_beauty ORDER BY type, sort_order, id";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("id", rs.getLong("id"));
+                row.put("itemId", rs.getInt("item_id"));
+                row.put("type", rs.getInt("type"));
+                row.put("itemName", rs.getString("item_name"));
+                row.put("priceType", rs.getInt("price_type"));
+                row.put("payItem", rs.getInt("pay_item"));
+                row.put("payQty", rs.getInt("pay_qty"));
+                row.put("gender", rs.getInt("gender"));
+                row.put("sortOrder", rs.getInt("sort_order"));
+                row.put("onSale", rs.getInt("on_sale"));
+                row.put("remark", rs.getString("remark"));
+                list.add(row);
+            }
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "查询失败：" + e.getMessage());
+        }
+        return ResultBody.success(list);
+    }
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "新增美发外观")
+    @PostMapping("/" + ApiConstant.LATEST + "/beautyList")
+    public ResultBody<Object> createBeauty(@RequestBody Map<String, Object> body) {
+        int newItemId = asInt(body.get("itemId"), 0);
+        int type = asInt(body.get("type"), BEAUTY_TYPE_HAIR);
+        if (beautyItemExists(newItemId, type, null)) {
+            return ResultBody.error((HttpServletRequest) null, "新增失败：外观ID " + newItemId + " 已存在同类型条目");
+        }
+        String sql = "INSERT INTO cashshop_window_beauty "
+                + "(item_id, type, item_name, price_type, pay_item, pay_qty, gender, sort_order, on_sale, remark) "
+                + "VALUES (?,?,?,?,?,?,?,?,?,?)";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, asInt(body.get("itemId"), 0));
+            ps.setInt(2, type);
+            ps.setString(3, asStr(body.get("itemName"), ""));
+            ps.setInt(4, asInt(body.get("priceType"), 2));
+            ps.setInt(5, asInt(body.get("payItem"), 0));
+            ps.setInt(6, asInt(body.get("payQty"), 1));
+            ps.setInt(7, asInt(body.get("gender"), 2));
+            ps.setInt(8, asInt(body.get("sortOrder"), 0));
+            ps.setInt(9, asInt(body.get("onSale"), 1));
+            ps.setString(10, asStr(body.get("remark"), ""));
+            ps.executeUpdate();
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "新增失败：" + e.getMessage());
+        }
+        org.gms.server.CashShopWindowCatalog.reload(); // 同步刷新购买目录，使上/下架立即生效
+        return ResultBody.success();
+    }
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "更新美发外观")
+    @PutMapping("/" + ApiConstant.LATEST + "/beautyList/{id}")
+    public ResultBody<Object> updateBeauty(@PathVariable("id") Long id,
+                                           @RequestBody Map<String, Object> body) {
+        int newItemId = asInt(body.get("itemId"), 0);
+        int type = asInt(body.get("type"), BEAUTY_TYPE_HAIR);
+        if (beautyItemExists(newItemId, type, id)) {
+            return ResultBody.error((HttpServletRequest) null, "更新失败：外观ID " + newItemId + " 已被同类型其他条目占用");
+        }
+        String sql = "UPDATE cashshop_window_beauty SET item_id=?, type=?, item_name=?, price_type=?, pay_item=?, "
+                + "pay_qty=?, gender=?, sort_order=?, on_sale=?, remark=? WHERE id=?";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, asInt(body.get("itemId"), 0));
+            ps.setInt(2, type);
+            ps.setString(3, asStr(body.get("itemName"), ""));
+            ps.setInt(4, asInt(body.get("priceType"), 2));
+            ps.setInt(5, asInt(body.get("payItem"), 0));
+            ps.setInt(6, asInt(body.get("payQty"), 1));
+            ps.setInt(7, asInt(body.get("gender"), 2));
+            ps.setInt(8, asInt(body.get("sortOrder"), 0));
+            ps.setInt(9, asInt(body.get("onSale"), 1));
+            ps.setString(10, asStr(body.get("remark"), ""));
+            ps.setLong(11, id);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "更新失败：" + e.getMessage());
+        }
+        org.gms.server.CashShopWindowCatalog.reload();
+        return ResultBody.success();
+    }
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "删除美发外观")
+    @DeleteMapping("/" + ApiConstant.LATEST + "/beautyList/{id}")
+    public ResultBody<Object> deleteBeauty(@PathVariable("id") Long id) {
+        int targetItemId = 0;
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement("SELECT item_id FROM cashshop_window_beauty WHERE id=?")) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) targetItemId = rs.getInt("item_id");
+            }
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "删除失败：" + e.getMessage());
+        }
+        if (targetItemId > 0) {
+            String inUse = beautyInUseReason(targetItemId);
+            if (inUse != null) {
+                return ResultBody.error((HttpServletRequest) null, inUse);
+            }
+        }
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement("DELETE FROM cashshop_window_beauty WHERE id=?")) {
+            ps.setLong(1, id);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "删除失败：" + e.getMessage());
+        }
+        org.gms.server.CashShopWindowCatalog.reload();
+        return ResultBody.success();
+    }
+
+    // 检查 cashshop_window_beauty 中是否已存在相同 (item_id, type)。excludeId != null 时排除该行自身。
+    private static boolean beautyItemExists(int itemId, int type, Long excludeId) {
+        if (itemId < 0) return false;
+        String sql = excludeId == null
+                ? "SELECT 1 FROM cashshop_window_beauty WHERE item_id=? AND type=? LIMIT 1"
+                : "SELECT 1 FROM cashshop_window_beauty WHERE item_id=? AND type=? AND id<>? LIMIT 1";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, itemId);
+            ps.setInt(2, type);
+            if (excludeId != null) ps.setLong(3, excludeId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            log.error("beautyItemExists 查询失败 itemId={} type={}", itemId, type, e);
+            return false;
+        }
+    }
+
+    // 美发外观是否被玩家引用（已购买在 characters.anime_owned）。返回 null = 可删除。
+    private static String beautyInUseReason(int itemId) {
+        try (Connection con = DatabaseConnection.getConnection()) {
+            try (PreparedStatement ps = con.prepareStatement(
+                    "SELECT COUNT(*) FROM characters WHERE anime_owned IS NOT NULL AND FIND_IN_SET(?, anime_owned) > 0")) {
+                ps.setInt(1, itemId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next() && rs.getInt(1) > 0) {
+                        return "删除失败：该外观已被 " + rs.getInt(1) + " 名玩家购买，请先下架而不是删除";
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            log.error("beautyInUseReason 查询失败 itemId={}", itemId, e);
+        }
+        return null;
+    }
+
     // 检查 cashshop_window_item 中同一 (tab, cat) 下是否已存在相同 item_id（防止重复添加/编辑撞号）。
     // excludeId != null 时排除该行自身（编辑场景）。返回 true = 已存在。
     private static boolean windowItemExists(int tab, int cat, int itemId, Long excludeId) {
