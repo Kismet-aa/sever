@@ -151,3 +151,33 @@ export function updateBeauty(id: number, data: beautyItemState) {
 export function deleteBeauty(id: number) {
   return axios.delete(`/cashShop/v1/beautyList/${id}`);
 }
+
+// ===== 伤害皮肤（cashshop_window_damageskin：商城 tab=99 / cat=1）=====
+export interface damageSkinItemState {
+  id?: number;
+  itemId: number;        // 伤害皮肤ID（DamageSkin.img，如 208/232/299）
+  itemName?: string;     // 手动录入，伤害皮肤不在物品库无法自动匹配
+  priceType?: number;    // 0=NX_PREPAID 1=点券 2=指定道具
+  payItem?: number;      // price_type=2 时消耗的道具ID
+  payQty?: number;       // price_type=2 时消耗的道具数量
+  gender?: number;       // 0=男 1=女 2=通用
+  sortOrder?: number;
+  onSale?: number;       // 1=上架 0=下架
+  remark?: string;
+}
+
+export function getDamageSkinList() {
+  return axios.get('/cashShop/v1/damageSkinList');
+}
+
+export function createDamageSkin(data: damageSkinItemState) {
+  return axios.post('/cashShop/v1/damageSkinList', data);
+}
+
+export function updateDamageSkin(id: number, data: damageSkinItemState) {
+  return axios.put(`/cashShop/v1/damageSkinList/${id}`, data);
+}
+
+export function deleteDamageSkin(id: number) {
+  return axios.delete(`/cashShop/v1/damageSkinList/${id}`);
+}

@@ -214,6 +214,55 @@
             </template>
           </a-table>
         </a-tab-pane>
+
+        <a-tab-pane key="damageskin" title="伤害皮肤">
+          <a-space wrap class="toolbar">
+            <a-button type="primary" @click="showDamageSkinForm(null)">新增伤害皮肤</a-button>
+            <a-button @click="loadDamageSkin">刷新</a-button>
+            <span class="tip">伤害皮肤固定显示于游戏内「幻化功能 → 伤害皮肤」子分类（tab=99/cat=1）；ID 来自 Effect/DamageSkin.img（如 208/232/299），名称需手动录入。</span>
+          </a-space>
+          <a-table
+            :data="damageSkinTable"
+            :loading="damageSkinLoading"
+            row-key="id"
+            :pagination="{ pageSize: 20 }"
+            :bordered="{ cell: true }"
+            style="margin-top: 12px"
+          >
+            <template #columns>
+              <a-table-column title="ID" data-index="id" align="center" :width="60" />
+              <a-table-column title="皮肤ID" data-index="itemId" align="center" :width="100" />
+              <a-table-column title="名称" data-index="itemName" align="center" :width="160" />
+              <a-table-column title="性别" align="center" :width="70">
+                <template #cell="{ record }">
+                  {{ record.gender === 0 ? '男' : record.gender === 1 ? '女' : '通用' }}
+                </template>
+              </a-table-column>
+              <a-table-column title="支付" align="center" :width="140">
+                <template #cell="{ record }">
+                  <span v-if="record.priceType === 2">{{ record.payItem }} x{{ record.payQty }}</span>
+                  <span v-else-if="record.priceType === 1">点券</span>
+                  <span v-else>NX</span>
+                </template>
+              </a-table-column>
+              <a-table-column title="排序" data-index="sortOrder" align="center" :width="70" />
+              <a-table-column title="上架" align="center" :width="70">
+                <template #cell="{ record }">
+                  <a-tag v-if="record.onSale" color="green">上架</a-tag>
+                  <a-tag v-else color="red">下架</a-tag>
+                </template>
+              </a-table-column>
+              <a-table-column title="操作" align="center" :width="160">
+                <template #cell="{ record }">
+                  <a-button type="text" size="mini" @click="showDamageSkinForm(record)">编辑</a-button>
+                  <a-popconfirm content="确认删除?" @ok="removeDamageSkin(record)">
+                    <a-button type="text" size="mini" status="danger">删除</a-button>
+                  </a-popconfirm>
+                </template>
+              </a-table-column>
+            </template>
+          </a-table>
+        </a-tab-pane>
       </a-tabs>
     </a-card>
 
@@ -375,6 +424,49 @@
         <a-form-item label="备注"><a-input v-model="beautyForm.remark" /></a-form-item>
       </a-form>
     </a-modal>
+
+    <!-- 伤害皮肤编辑弹窗 -->
+    <a-modal
+      v-model:visible="damageSkinFormVisible"
+      :ok-loading="damageSkinFormLoading"
+      :on-before-ok="handleDamageSkinBeforeOk"
+      title="伤害皮肤编辑"
+      :width="560"
+    >
+      <a-form :model="damageSkinForm" layout="vertical">
+        <a-form-item label="皮肤ID（DamageSkin.img，如 208/232/299）">
+          <a-input-number v-model="damageSkinForm.itemId" style="width: 100%" :min="0" />
+        </a-form-item>
+        <a-form-item label="名称（手动录入，伤害皮肤不在物品库无法自动匹配）">
+          <a-input v-model="damageSkinForm.itemName" />
+        </a-form-item>
+        <a-form-item label="性别">
+          <a-radio-group v-model="damageSkinForm.gender">
+            <a-radio :value="0">男</a-radio>
+            <a-radio :value="1">女</a-radio>
+            <a-radio :value="2">通用</a-radio>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item label="支付方式">
+          <a-radio-group v-model="damageSkinForm.priceType">
+            <a-radio :value="0">NX点券</a-radio>
+            <a-radio :value="1">抵用券</a-radio>
+            <a-radio :value="2">指定道具</a-radio>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item v-if="damageSkinForm.priceType === 2" label="消耗道具ID / 数量">
+          <a-space>
+            <a-input-number v-model="damageSkinForm.payItem" placeholder="道具ID（如4300020）" style="width: 200px" :min="0" />
+            <a-input-number v-model="damageSkinForm.payQty" placeholder="数量" style="width: 100px" :min="1" />
+          </a-space>
+        </a-form-item>
+        <a-form-item label="排序"><a-input-number v-model="damageSkinForm.sortOrder" style="width: 100%" /></a-form-item>
+        <a-form-item label="上架">
+          <a-switch v-model="damageSkinForm.onSale" :checked-value="1" :unchecked-value="0" />
+        </a-form-item>
+        <a-form-item label="备注"><a-input v-model="damageSkinForm.remark" /></a-form-item>
+      </a-form>
+    </a-modal>
   </div>
 </template>
 
@@ -386,16 +478,21 @@
     beautyItemState,
     createAnime,
     createBeauty,
+    createDamageSkin,
     createWindowItem,
+    damageSkinItemState,
     deleteAnime,
     deleteBeauty,
+    deleteDamageSkin,
     deleteWindowItem,
     getAnimeList,
     getBeautyList,
+    getDamageSkinList,
     getWindowItems,
     reloadWindowItems,
     updateAnime,
     updateBeauty,
+    updateDamageSkin,
     updateWindowItem,
     windowItemState,
   } from '@/api/cashShop';
@@ -410,6 +507,7 @@
     { id: 5, name: '设置' },
     { id: 6, name: '宠物' },
     { id: 7, name: '活动' },
+    { id: 99, name: '幻化功能' },
   ];
   const TAB_CATS: Record<number, { cat: number; name: string }[]> = {
     2: [
@@ -444,6 +542,10 @@
       { cat: 2, name: '宠物道具' },
     ],
     7: [{ cat: 0, name: '背包' }],
+    99: [
+      { cat: 0, name: '动漫皮肤' },
+      { cat: 1, name: '伤害皮肤' },
+    ],
   };
   const PRICE_TYPE_LABEL: Record<number, string> = { 0: '点券', 1: '抵用券', 2: '指定道具' };
   const PRICE_TYPE_COLOR: Record<number, string> = { 0: 'arcoblue', 1: 'purple', 2: 'orange' };
@@ -772,9 +874,88 @@
     await loadAnime();
   };
 
+  // ===== 伤害皮肤（商城 tab=99 / cat=1）=====
+  const { loading: damageSkinLoading, setLoading: setDamageSkinLoading } = useLoading(false);
+  const damageSkinTable = ref<damageSkinItemState[]>([]);
+  const damageSkinFormVisible = ref(false);
+  const damageSkinFormLoading = ref(false);
+  const damageSkinForm = ref<damageSkinItemState>({
+    itemId: 0, itemName: '', priceType: 2, payItem: 4300020, payQty: 1, gender: 2, sortOrder: 0, onSale: 1, remark: '',
+  });
+  const damageSkinEditId = ref<number | null>(null);
+
+  const loadDamageSkin = async () => {
+    setDamageSkinLoading(true);
+    try {
+      const { data } = await getDamageSkinList();
+      damageSkinTable.value = (data as damageSkinItemState[]) ?? [];
+    } finally {
+      setDamageSkinLoading(false);
+    }
+  };
+
+  const showDamageSkinForm = (row: damageSkinItemState | null) => {
+    if (row) {
+      damageSkinEditId.value = row.id ?? null;
+      damageSkinForm.value = {
+        itemId: row.itemId,
+        itemName: row.itemName ?? '',
+        priceType: row.priceType ?? 0,
+        payItem: row.payItem ?? 0,
+        payQty: row.payQty ?? 1,
+        gender: row.gender ?? 2,
+        sortOrder: row.sortOrder ?? 0,
+        onSale: row.onSale ?? 1,
+        remark: row.remark ?? '',
+      };
+    } else {
+      damageSkinEditId.value = null;
+      damageSkinForm.value = {
+        itemId: 0, itemName: '', priceType: 2, payItem: 4300020, payQty: 1, gender: 2, sortOrder: 0, onSale: 1, remark: '',
+      };
+    }
+    damageSkinFormVisible.value = true;
+  };
+
+  const handleDamageSkinBeforeOk = async () => {
+    if (damageSkinForm.value.itemId == null || damageSkinForm.value.itemId <= 0) {
+      Message.error('请填写皮肤ID');
+      return false;
+    }
+    damageSkinFormLoading.value = true;
+    try {
+      if (damageSkinEditId.value !== null) {
+        await updateDamageSkin(damageSkinEditId.value, damageSkinForm.value);
+      } else {
+        await createDamageSkin(damageSkinForm.value);
+      }
+      Message.success('保存成功');
+      damageSkinFormVisible.value = false;
+      await loadDamageSkin();
+      return true;
+    } catch (e: any) {
+      Message.error(e?.message || '保存失败');
+      return false;
+    } finally {
+      damageSkinFormLoading.value = false;
+    }
+  };
+
+  const removeDamageSkin = async (row: damageSkinItemState) => {
+    if (row.id === undefined) return;
+    try {
+      await deleteDamageSkin(row.id);
+      Message.success('删除成功');
+      await loadDamageSkin();
+    } catch (e: any) {
+      Message.error(e?.message || '删除失败');
+    }
+  };
+
   loadItems();
   loadAnime();
   loadBeauty();
+  loadDamageSkin();
 </script>
 
 <script lang="ts">

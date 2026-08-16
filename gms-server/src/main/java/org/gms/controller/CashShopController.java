@@ -488,6 +488,174 @@ public class CashShopController {
         return ResultBody.success();
     }
 
+    // ===== 伤害皮肤管理（并入通用货架表 cashshop_window_item：tab=99 / cat=1）=====
+    // 价格字段与普通商品共用同一套（price/price_type/pay_item/pay_qty），后台编辑后
+    // 调用 CashShopWindowCatalog.reload() 刷新商城购买目录。伤害皮肤列表与普通商品
+    // 同表管理，故本接口映射到 cashshop_window_item WHERE tab=99 AND cat=1。
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "查询伤害皮肤列表")
+    @GetMapping("/" + ApiConstant.LATEST + "/damageSkinList")
+    public ResultBody<List<Map<String, Object>>> getDamageSkinList() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        String sql = "SELECT id, item_id, item_name, price_type, pay_item, pay_qty, gender, sort_order, enabled AS on_sale, remark "
+                + "FROM cashshop_window_item WHERE tab=99 AND cat=1 ORDER BY sort_order, id";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("id", rs.getLong("id"));
+                row.put("itemId", rs.getInt("item_id"));
+                row.put("itemName", rs.getString("item_name"));
+                row.put("priceType", rs.getInt("price_type"));
+                row.put("payItem", rs.getInt("pay_item"));
+                row.put("payQty", rs.getInt("pay_qty"));
+                row.put("gender", rs.getInt("gender"));
+                row.put("sortOrder", rs.getInt("sort_order"));
+                row.put("onSale", rs.getInt("on_sale"));
+                row.put("remark", rs.getString("remark"));
+                list.add(row);
+            }
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "查询失败：" + e.getMessage());
+        }
+        return ResultBody.success(list);
+    }
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "新增伤害皮肤")
+    @PostMapping("/" + ApiConstant.LATEST + "/damageSkinList")
+    public ResultBody<Object> createDamageSkin(@RequestBody Map<String, Object> body) {
+        int newItemId = asInt(body.get("itemId"), 0);
+        if (damageSkinItemExists(newItemId, null)) {
+            return ResultBody.error((HttpServletRequest) null, "新增失败：伤害皮肤ID " + newItemId + " 已存在，请勿重复添加");
+        }
+        // 并入通用货架表：固定 tab=99 cat=1；价格字段与普通商品共用（默认指定道具 4300020 x1）。
+        String sql = "INSERT INTO cashshop_window_item "
+                + "(tab, cat, item_id, item_name, price, count, period, gender, price_type, pay_item, pay_qty, sort_order, enabled, remark) "
+                + "VALUES (99, 1, ?, ?, 0, 1, 0, ?, ?, ?, ?, ?, ?, ?)";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, asInt(body.get("itemId"), 0));
+            ps.setString(2, asStr(body.get("itemName"), ""));
+            ps.setInt(3, asInt(body.get("gender"), 2));
+            ps.setInt(4, asInt(body.get("priceType"), 2));
+            ps.setInt(5, asInt(body.get("payItem"), 4300020));
+            ps.setInt(6, asInt(body.get("payQty"), 1));
+            ps.setInt(7, asInt(body.get("sortOrder"), 0));
+            ps.setInt(8, asInt(body.get("onSale"), 1));
+            ps.setString(9, asStr(body.get("remark"), ""));
+            ps.executeUpdate();
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "新增失败：" + e.getMessage());
+        }
+        org.gms.server.CashShopWindowCatalog.reload(); // 同步刷新购买目录，使上/下架立即生效
+        return ResultBody.success();
+    }
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "更新伤害皮肤")
+    @PutMapping("/" + ApiConstant.LATEST + "/damageSkinList/{id}")
+    public ResultBody<Object> updateDamageSkin(@PathVariable("id") Long id,
+                                               @RequestBody Map<String, Object> body) {
+        int newItemId = asInt(body.get("itemId"), 0);
+        if (damageSkinItemExists(newItemId, id)) {
+            return ResultBody.error((HttpServletRequest) null, "更新失败：伤害皮肤ID " + newItemId + " 已被其他条目占用");
+        }
+        String sql = "UPDATE cashshop_window_item SET item_id=?, item_name=?, price_type=?, pay_item=?, "
+                + "pay_qty=?, gender=?, sort_order=?, enabled=?, remark=? WHERE id=? AND tab=99 AND cat=1";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, asInt(body.get("itemId"), 0));
+            ps.setString(2, asStr(body.get("itemName"), ""));
+            ps.setInt(3, asInt(body.get("priceType"), 2));
+            ps.setInt(4, asInt(body.get("payItem"), 4300020));
+            ps.setInt(5, asInt(body.get("payQty"), 1));
+            ps.setInt(6, asInt(body.get("gender"), 2));
+            ps.setInt(7, asInt(body.get("sortOrder"), 0));
+            ps.setInt(8, asInt(body.get("onSale"), 1));
+            ps.setString(9, asStr(body.get("remark"), ""));
+            ps.setLong(10, id);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "更新失败：" + e.getMessage());
+        }
+        org.gms.server.CashShopWindowCatalog.reload();
+        return ResultBody.success();
+    }
+
+    @Tag(name = "/cashShop/" + ApiConstant.LATEST)
+    @Operation(summary = "删除伤害皮肤")
+    @DeleteMapping("/" + ApiConstant.LATEST + "/damageSkinList/{id}")
+    public ResultBody<Object> deleteDamageSkin(@PathVariable("id") Long id) {
+        // 先查出该条目的 item_id，并检查是否仍被玩家引用（已拥有）。
+        // 若被引用则拒绝删除：避免已拥有玩家在商城点"应用"时链路异常。
+        int targetItemId = 0;
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement("SELECT item_id FROM cashshop_window_item WHERE id=? AND tab=99 AND cat=1")) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) targetItemId = rs.getInt("item_id");
+            }
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "删除失败：" + e.getMessage());
+        }
+        if (targetItemId > 0) {
+            String inUse = damageSkinInUseReason(targetItemId);
+            if (inUse != null) {
+                return ResultBody.error((HttpServletRequest) null, inUse);
+            }
+        }
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement("DELETE FROM cashshop_window_item WHERE id=? AND tab=99 AND cat=1")) {
+            ps.setLong(1, id);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            return ResultBody.error((HttpServletRequest) null, "删除失败：" + e.getMessage());
+        }
+        org.gms.server.CashShopWindowCatalog.reload();
+        return ResultBody.success();
+    }
+
+    // 检查通用货架表中是否已存在相同 item_id（tab=99, cat=1 内伤害皮肤唯一）。
+    // excludeId != null 时排除该行自身（编辑场景）。返回 true = 已存在。
+    private static boolean damageSkinItemExists(int itemId, Long excludeId) {
+        if (itemId <= 0) return false;
+        String sql = excludeId == null
+                ? "SELECT 1 FROM cashshop_window_item WHERE tab=99 AND cat=1 AND item_id=? LIMIT 1"
+                : "SELECT 1 FROM cashshop_window_item WHERE tab=99 AND cat=1 AND item_id=? AND id<>? LIMIT 1";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, itemId);
+            if (excludeId != null) ps.setLong(2, excludeId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            log.error("damageSkinItemExists 查询失败 itemId={}", itemId, e);
+            return false;
+        }
+    }
+
+    // 伤害皮肤是否被玩家引用（已购买在 characters.damageskin_owned）。返回 null = 可删除。
+    private static String damageSkinInUseReason(int itemId) {
+        try (Connection con = DatabaseConnection.getConnection()) {
+            try (PreparedStatement ps = con.prepareStatement(
+                    "SELECT COUNT(*) FROM characters WHERE damageskin_owned IS NOT NULL AND FIND_IN_SET(?, damageskin_owned) > 0")) {
+                ps.setInt(1, itemId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next() && rs.getInt(1) > 0) {
+                        return "删除失败：该伤害皮肤已被 " + rs.getInt(1) + " 名玩家拥有，请先下架而不是删除";
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            log.error("damageSkinInUseReason 查询失败 itemId={}", itemId, e);
+        }
+        return null;
+    }
+
     // 检查 cashshop_window_beauty 中是否已存在相同 (item_id, type)。excludeId != null 时排除该行自身。
     private static boolean beautyItemExists(int itemId, int type, Long excludeId) {
         if (itemId < 0) return false;

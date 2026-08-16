@@ -66,6 +66,8 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
     private static final int ACT_APPLY_OWNED = 6;
     // 新增：商城"皮肤幻化"下应用/还原动漫皮肤（替代原 0x174 ACTION_APPLY_ANIME；美容院窗口已废弃）。
     private static final int ACT_APPLY_ANIME = 7;
+    // 新增：商城"伤害皮肤"下应用/还原伤害皮肤（替代原独立 DamageSkinApplyHandler；融合后只走商城通道）。
+    private static final int ACT_APPLY_DAMAGE = 10;
 
     private static final int RESP_OPEN = 0;
     private static final int RESP_CATALOG = 1;
@@ -80,6 +82,10 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
     private static final int RESP_APPLY_OWNED = 8;
     // 应用动漫皮肤的结果：byte code, int itemId（0=成功 1=未拥有 2=非法外观）
     private static final int RESP_APPLY_ANIME = 9;
+    // 新增：在 OPEN 序列末尾推送已拥有的伤害皮肤列表（权威，持久化在 characters.damageskin_owned）。
+    private static final int RESP_DAMAGE_OWNED = 10;
+    // 应用已购买伤害皮肤的结果：byte code, int itemId（0=成功 1=未拥有 2=非法皮肤）
+    private static final int RESP_APPLY_DAMAGE = 11;
 
     // buy result codes, aligned with client kBuyMsg
     private static final int CODE_OK = 0;
@@ -110,6 +116,7 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
             case ACT_REQUEST_OWNED -> sendAnimeOwned(c);
             case ACT_APPLY_OWNED -> handleApplyOwned(c, p.readInt());
             case ACT_APPLY_ANIME -> handleApplyAnime(c, p.readInt());
+            case ACT_APPLY_DAMAGE -> handleApplyDamage(c, p.readInt());
             default -> log.warn("CashShopWindow: unknown action {}", action);
         }
     }
@@ -123,6 +130,7 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
         sendIndex(c);
         sendCash(c);
         sendAnimeOwned(c); // 打开即下发已拥有的动漫皮肤列表（权威，持久化在 characters.anime_owned）
+        sendDamageOwned(c); // 打开即下发已拥有的伤害皮肤列表（权威，持久化在 characters.damageskin_owned）
     }
 
     private static void sendVersion(Client c) {
@@ -210,8 +218,14 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
             return;
         }
         boolean animeOrBeauty = catalog.isAnime(itemId) || catalog.isBeauty(itemId);
+        boolean damageSkin = catalog.isDamageSkin(itemId);
         // 已拥有的外观不应重复购买（避免先扣费再退款）。
         if (animeOrBeauty && c.getPlayer().ownsAnimeSkin(itemId)) {
+            sendBuyResult(c, CODE_ALREADY, itemId);
+            return;
+        }
+        // 伤害皮肤：独立 owned 列表（characters.damageskin_owned），与动漫/美发不混。
+        if (damageSkin && c.getPlayer().ownsDamageSkin(itemId)) {
             sendBuyResult(c, CODE_ALREADY, itemId);
             return;
         }
@@ -228,6 +242,16 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
             sendBuyResult(c, CODE_OK, itemId);
             sendCash(c);
             sendAnimeOwned(c);
+            return;
+        }
+        // 伤害皮肤：不向背包下发道具，只写 characters.damageskin_owned（独立列表）+ 下发。应用时再真正装备。
+        if (damageSkin) {
+            c.getPlayer().addDamageSkinOwned(itemId);
+            c.getPlayer().saveCharToDB();   // 落库（含金币/道具扣减）
+            persistCash(c);
+            sendBuyResult(c, CODE_OK, itemId);
+            sendCash(c);
+            sendDamageOwned(c);
             return;
         }
         if (!grant(c, e)) {
@@ -374,6 +398,47 @@ public final class CashShopWindowHandler extends AbstractPacketHandler {
         for (int id : owned) {
             out.writeInt(id);
         }
+        c.sendPacket(out);
+    }
+
+    // 下发已拥有的伤害皮肤列表：writeInt(count) + count * writeInt(itemId)。
+    // 客户端收到后用其填充 g_vOwnedSkins（权威，替代会话内本地记录）。
+    private static void sendDamageOwned(Client c) {
+        OutPacket out = OutPacket.create(SendOpcode.CASH_SHOP_WINDOW_SYNC);
+        out.writeByte(RESP_DAMAGE_OWNED);
+        java.util.List<Integer> owned = c.getPlayer().getOwnedDamageSkins();
+        out.writeInt(owned.size());
+        for (int id : owned) {
+            out.writeInt(id);
+        }
+        c.sendPacket(out);
+    }
+
+    // 应用已购买的伤害皮肤：itemId==0 表示还原（清除伤害皮肤覆盖）；其余必须是已拥有的伤害皮肤（防作弊）。
+    // 参考 handleApplyAnime：setDamageSkinActive + equipChanged 广播。
+    private void handleApplyDamage(Client c, int itemId) {
+        var chr = c.getPlayer();
+        if (itemId != 0) {
+            if (!CashShopWindowCatalog.getInstance().isDamageSkin(itemId)) {
+                sendApplyDamageResult(c, 2, itemId);   // 非法皮肤
+                return;
+            }
+            if (!chr.ownsDamageSkin(itemId)) {
+                sendApplyDamageResult(c, 1, itemId);   // 未拥有
+                return;
+            }
+        }
+        chr.setDamageSkinActive(itemId);
+        chr.equipChanged();  // 广播新外观给同图其他人
+        sendApplyDamageResult(c, 0, itemId);
+        log.info("CashShopWindow: apply damage skin itemId={} for {}", itemId, chr.getName());
+    }
+
+    private void sendApplyDamageResult(Client c, int code, int itemId) {
+        OutPacket out = OutPacket.create(SendOpcode.CASH_SHOP_WINDOW_SYNC);
+        out.writeByte(RESP_APPLY_DAMAGE);
+        out.writeByte((byte) code);
+        out.writeInt(itemId);
         c.sendPacket(out);
     }
 

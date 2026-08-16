@@ -57,6 +57,12 @@ public final class CashShopWindowCatalog {
     private static final int BEAUTY_CAT_FACE = 1;       // 脸型
     private static final int BEAUTY_CAT_SKIN = 2;       // 肤色
 
+    // 伤害皮肤购买：目录 tab=99，cat=1（cat=0 是动漫皮肤）。商品来自 cashshop_window_damageskin
+    // 表（后台管理），可配金币(price_type=0/1)或指定道具(price_type=2)支付；购买后写
+    // characters.damageskin_owned（独立的已拥有列表，与 anime_owned 互不干扰），应用时 setDamageSkinActive。
+    private static final int DAMAGE_TAB = 99;
+    private static final int DAMAGE_CAT = 1;
+
     public static final class Entry {
         public final int itemId;
         public final int price;
@@ -201,6 +207,8 @@ public final class CashShopWindowCatalog {
                     }
                 }
             }
+            // 伤害皮肤已并入通用货架表 cashshop_window_item（tab=99, cat=1），
+            // 与普通商品共用同一套价格字段，故此处不再单独加载。
             return true;
         } catch (Exception e) {
             log.error("CashShopWindow: failed to load catalogue from DB", e);
@@ -255,10 +263,11 @@ public final class CashShopWindowCatalog {
         return byItem.get(itemId);
     }
 
-    // 该 itemId 是否为动漫皮肤（幻化）购买条目：在目录中以独立 ANIME_TAB 标记。
+    // 该 itemId 是否为动漫皮肤（幻化）购买条目：以 (tab=ANIME_TAB, cat=ANIME_CAT) 双判断。
+    // 注意：动漫与伤害皮肤共用 tab=99，必须带 cat 区分，否则伤害皮肤会被误判为动漫。
     public boolean isAnime(int itemId) {
         Entry e = byItem.get(itemId);
-        return e != null && e.tab == ANIME_TAB;
+        return e != null && e.tab == ANIME_TAB && e.cat == ANIME_CAT;
     }
 
     // 该 itemId 是否为美发外观（发型/脸型/肤色）购买条目：在目录中以独立 BEAUTY_TAB 标记。
@@ -271,6 +280,23 @@ public final class CashShopWindowCatalog {
     public Entry getBeauty(int itemId) {
         Entry e = byItem.get(itemId);
         return (e != null && e.tab == BEAUTY_TAB) ? e : null;
+    }
+
+    // 伤害皮肤 tab/cat 常量（客户端做 tab 特判时需要与服务端对齐）。
+    public static int damageTab()  { return DAMAGE_TAB; }
+    public static int damageCat()  { return DAMAGE_CAT; }
+
+    // 该 itemId 是否为伤害皮肤购买条目：以 (tab=DAMAGE_TAB, cat=DAMAGE_CAT) 双判断。
+    // 与动漫皮肤共用 tab=99，必须带 cat 区分。
+    public boolean isDamageSkin(int itemId) {
+        Entry e = byItem.get(itemId);
+        return e != null && e.tab == DAMAGE_TAB && e.cat == DAMAGE_CAT;
+    }
+
+    // 根据伤害皮肤 ID 返回其购买条目（应用时需要知道 gender 等）。
+    public Entry getDamage(int itemId) {
+        Entry e = byItem.get(itemId);
+        return (e != null && e.tab == DAMAGE_TAB && e.cat == DAMAGE_CAT) ? e : null;
     }
 
     public List<Entry> getByCategory(int tab, int cat) {
