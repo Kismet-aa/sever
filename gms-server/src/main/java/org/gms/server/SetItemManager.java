@@ -357,11 +357,12 @@ public class SetItemManager {
                     int originalSkillId = e.getKey();
                     int addLevel = e.getValue();
                     int newSkillId = convertSkillIdByJob(originalSkillId, chr.getJob().getId());
-                    if (newSkillId != -1) {
-                        total.skillLevels.merge(newSkillId, addLevel, Integer::sum);
-                    } else {
-                        total.skillLevels.merge(originalSkillId, addLevel, Integer::sum);
+                    if (newSkillId == -1) {
+                        // convertSkillIdByJob 返回 -1 = 该技能不适用于本职业，整条跳过：
+                        // 既不显示也不通过 refreshSetBonus 下发加成（避免飞侠之类跨职业角色真的拿到其它职业技能等级）。
+                        continue;
                     }
+                    total.skillLevels.merge(newSkillId, addLevel, Integer::sum);
                 }
             }
         }
@@ -461,8 +462,11 @@ public class SetItemManager {
         if (best == null) return "";
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<Integer, Integer> sk : best.skillLevels.entrySet()) {
+            // 不属于当前职业的技能（convertSkillIdByJob 返回 -1）直接跳过，
+            // 只显示当前职业对应的技能加成，实现"按职业智能显示"。
             int converted = convertSkillIdByJob(sk.getKey(), job);
-            int id = converted != -1 ? converted : sk.getKey();
+            if (converted == -1) continue;
+            int id = converted;
             if (sb.length() > 0) sb.append(", ");
             sb.append(getSkillName(id)).append(" : +").append(sk.getValue()).append("级");
         }
@@ -594,7 +598,16 @@ public class SetItemManager {
                 default: return -1;
             }
         }
-        return originalSkillId;
+        // 真实技能 id（非 1000001~1000004 占位）：按职业大类过滤，
+        // 只显示当前职业树拥有的技能加成，实现"套装技能按职业显示"。
+        // v83 技能 id 前两位(除以 1000000)即职业大类：1战士 2法师 3弓手 4飞侠 5海盗；
+        // jobId 除以 100 得到同样的大类编码。两者一致才显示，否则跳过（不显示其它职业技能）。
+        int skillBranch = originalSkillId / 1000000;
+        int jobBranch = jobId / 100;
+        if (skillBranch == jobBranch) {
+            return originalSkillId;
+        }
+        return -1;
     }
 
     public static void applySetBonusToCharacter(Character chr, boolean sendPacket) {
