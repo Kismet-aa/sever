@@ -1065,11 +1065,19 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                 if (dmgList == null) continue;
                 for (int i = 0; i < dmgList.size(); i++) {
                     int val = dmgList.get(i);
-                    boolean negative = val < 0;
-                    long absVal = negative ? - (long) val : val;   // 注意暴击编码方式
-                    absVal = Math.round(absVal * ratio);
-                    if (absVal > Integer.MAX_VALUE) absVal = Integer.MAX_VALUE;
-                    dmgList.set(i, negative ? (int) -absVal : (int) absVal);
+                    if (val < 0) {
+                        // v83 暴击编码：实际伤害 = val + Integer.MAX_VALUE（applyAttack 同款解码）。
+                        // 必须按实际值放大后再编码回负数；若直接取绝对值放大，会得到
+                        // MAX_VALUE - actualDamage 的近似值，applyAttack 解码后变成 0（全部暴击清零）。
+                        long actual = (long) val + Integer.MAX_VALUE;
+                        long scaled = Math.round(actual * ratio);
+                        if (scaled > Integer.MAX_VALUE - 1) scaled = Integer.MAX_VALUE - 1;
+                        dmgList.set(i, (int) (scaled - Integer.MAX_VALUE));
+                    } else {
+                        long absVal = Math.round((long) val * ratio);
+                        if (absVal > Integer.MAX_VALUE) absVal = Integer.MAX_VALUE;
+                        dmgList.set(i, (int) absVal);
+                    }
                 }
             }
         }

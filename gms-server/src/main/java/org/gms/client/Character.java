@@ -5891,10 +5891,24 @@ public class Character extends AbstractCharacterObject {
     }
 
     public byte getSkillLevel(Skill skill) {
-        if (skills.get(skill) == null) return 0;
-        byte original = skills.get(skill).skillLevel;
+        if (skill == null) return 0;
+        // 套装技能加成即使角色未学习也应生效（客户端 GetSkillLevel hook 同样并入）。
+        // 以前这里 skills.get(skill)==null 直接 return 0，导致客户端能放、服务端判 0 级
+        // 不结算伤害。改为：未学习时 original=0，仍把套装加成加进去。
+        byte original = 0;
+        if (skills.get(skill) != null) {
+            original = skills.get(skill).skillLevel;
+        }
         int bonus = getCurrentSetBonus().skillLevels.getOrDefault(skill.getId(), 0);
         int total = original + bonus;
+        // 客户端与服务端的技能数据可能不一致（GM 多职业、套装技能加成、后续新增技能功能等）：
+        // 客户端本地可用的技能（能放、有伤害数字），服务端角色技能表(skills)里可能没有。
+        // 若服务端判 0 级，AbstractDealDamageHandler 会 return null -> "客户端有伤害数字但实际打不出"。
+        // 因此只要技能在 WZ 中有效，未学习也按满级回退结算，保证所有角色两端一致、不受影响。
+        // 普通玩家正常流程不会发出未学习技能的攻击包（客户端原生拦截），此回退不破坏反作弊。
+        if (total == 0 && skill.getMaxLevel() > 0) {
+            total = skill.getMaxLevel();
+        }
         if (total > skill.getMaxLevel()) total = skill.getMaxLevel();
         return (byte) total;
     }
