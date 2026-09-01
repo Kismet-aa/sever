@@ -1218,10 +1218,6 @@ public class Character extends AbstractCharacterObject {
             if (subJob != 1) {
                 subJob = 1;
             }
-            // 双刀线：自动学习该转职的核心主动技能（1 级）。原因：客户端 DoActiveSkill 施放前会查
-            // 角色已学技能表 GetSkillLevel，若未学(等级0)则直接拦截、无动作。私服快速起号用 !job 直接
-            // 转职，角色技能表为空，故转职时补发核心技能，保证技能可施放、面板可看到等级。
-            learnDualBladeSkills(newJobId);
         } else if (newJobId < 400 || newJobId >= 440 || newJobId % 1000 >= 100) {
             // 离开双刀线（非飞侠系 400-439）：清掉双刀标记，防止普通职业误穿 katara
             if (subJob != 0) {
@@ -1351,35 +1347,6 @@ public class Character extends AbstractCharacterObject {
         if (GameConfig.getServerBoolean("use_announce_change_job")) {
             if (!this.isGM()) {
                 broadcastAcquaintances(6, I18nUtil.getMessage("Character.Job.Change.message", getName(), GameConstants.ordinal(GameConstants.getJobBranch(newJob)), GameConstants.getJobName(this.job.getId())));        // thanks Vcoc for noticing job name appearing in uppercase here
-            }
-        }
-    }
-
-    /**
-     * 双刀线转职时自动学习该转职的核心主动技能（1 级）。
-     * 技能 ID 以 gms-95 侦察真实 ID 为准（4301001/4311003/4321000~1002/4331003~1004/4341002~1008）。
-     * 已在技能表(>=1级)的技能不重复覆盖，保证玩家自行加点升级不被重置。
-     */
-    private void learnDualBladeSkills(int jobId) {
-        if (SkillFactory.getSkill(4300000) == null) {
-            return; // 服务端 Skill.wz 未加载双刀技能树，跳过（避免误发无效技能）
-        }
-        int[][] jobSkills = {
-                {430, 4301001}, {430, 4301002},                                  // 双刀客1转：三段刺击/双刀加速
-                {431, 4311003},                                                  // 双刀侠2转：旋风斩
-                {432, 4321000}, {432, 4321001}, {432, 4321002},                  // 暗影双刀3转：龙卷风/血刃风暴/疾风乱舞
-                {433, 4331003}, {433, 4331004},                                  // 暗隐双刀4转：幻影镜像(含额外)
-                {434, 4341002}, {434, 4341003}, {434, 4341004},
-                {434, 4341006}, {434, 4341008},                                  // 暗隐双刀5转：幻影一刀/怪物炸弹/双刀暴走/召唤镜像/英雄之意志
-        };
-        for (int[] js : jobSkills) {
-            if (jobId >= js[0]) {
-                int skillId = js[1];
-                Skill skill = SkillFactory.getSkill(skillId);
-                if (skill != null && getSkillLevel(skillId) <= 0) {
-                    int masterLevel = skill.isFourthJob() ? skill.getMaxLevel() : skill.getMaxLevel();
-                    changeSkillLevel(skill, (byte) 1, masterLevel, -1);
-                }
             }
         }
     }

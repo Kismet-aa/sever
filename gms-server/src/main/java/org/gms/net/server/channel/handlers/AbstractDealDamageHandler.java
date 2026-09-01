@@ -1401,6 +1401,16 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
         if (SKIP_SKILL_ID_SET.contains(skill)) return;
         if (PASSIVE_SKILL_ID_SET.contains(skill)) return;
 
+        // [双刀] 普攻 = 主刀 + 副刀 两段（客户端按 GMS095 行为发 2 个普攻包，间隔约 250ms）。
+        // 若不豁免，连续普攻会被 checkSkillWindow 判为稳定高速(STABLE_HACK, CV≈0)持续加分而误 ban，
+        // 故对双刀职业的普攻(skill==0)整体放行攻击间隔反作弊。技能(skill!=0)仍走原判定。
+        if (skill == 0) {
+            int jobId = chr.getJob().getId();
+            if (jobId >= Job.BLADE_RECRUIT.getId() && jobId <= Job.DUALBLADE_MASTER.getId()) {
+                return;
+            }
+        }
+
         long now = System.currentTimeMillis();
 
         long interval = chr.getAttackInterval(skill, now);
