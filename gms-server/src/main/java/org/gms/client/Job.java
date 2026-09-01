@@ -45,6 +45,14 @@ public enum Job {
     ASSASSIN(410,I18nUtil.getMessage("job.name.410")), HERMIT(411, I18nUtil.getMessage("job.name.411")), NIGHTLORD(412, I18nUtil.getMessage("job.name.412")),
     BANDIT(420, I18nUtil.getMessage("job.name.420")), CHIEFBANDIT(421, I18nUtil.getMessage("job.name.421")), SHADOWER(422, I18nUtil.getMessage("job.name.422")),
 
+    // 暗影双刀（430系列）：UI 上为独立职业，代码层面属冒险家 subJob 体系
+    // 转职链：新手(0)->飞侠(400,10级)->见习刀客(430,20级)->双刀客(431,30级)->双刀侠(432,55级)->血刀(433,70级)->暗影双刀(434,120级)
+    BLADE_RECRUIT(430, I18nUtil.getMessage("job.name.430")),     // 见习刀客
+    DUALBLADE_ACROBAT(431, I18nUtil.getMessage("job.name.431")), // 双刀客
+    DUALBLADE_SPECIALIST(432, I18nUtil.getMessage("job.name.432")), // 双刀侠
+    DUALBLADE_FURY(433, I18nUtil.getMessage("job.name.433")),    // 血刀
+    DUALBLADE_MASTER(434, I18nUtil.getMessage("job.name.434")),  // 暗影双刀
+
     PIRATE(500, I18nUtil.getMessage("job.name.500")),
     BRAWLER(510, I18nUtil.getMessage("job.name.510")), MARAUDER(511, I18nUtil.getMessage("job.name.511")), BUCCANEER(512, I18nUtil.getMessage("job.name.512")),
     GUNSLINGER(520, I18nUtil.getMessage("job.name.520")), OUTLAW(521, I18nUtil.getMessage("job.name.521")), CORSAIR(522, I18nUtil.getMessage("job.name.522")),

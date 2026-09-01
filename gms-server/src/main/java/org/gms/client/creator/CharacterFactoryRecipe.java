@@ -47,6 +47,7 @@ public class CharacterFactoryRecipe {
     private int maxHp = 50, maxMp = 5;
     private int ap = 0, sp = 0;
     private int meso = 0;
+    private int subJob = 0;   // 暗影双刀标记：1=双刀(创建即 400 飞侠)，0=普通（对齐 gms-95）
     private final List<Pair<Skill, Integer>> skills = new LinkedList<>();
 
     private final List<Pair<Item, InventoryType>> itemsWithType = new LinkedList<>();
@@ -105,6 +106,14 @@ public class CharacterFactoryRecipe {
 
     public void setMeso(int v) {
         meso = v;
+    }
+
+    public void setSubJob(int v) {
+        subJob = v;
+    }
+
+    public int getSubJob() {
+        return subJob;
     }
 
     public void addStartingSkillLevel(Skill skill, int level) {

@@ -32,6 +32,7 @@ public enum WeaponType {
     CROSSBOW(3.6),
     DAGGER_THIEVES(3.6),
     DAGGER_OTHER(4),
+    SUB_DAGGER(4),   // katara(1342xxxx) 双刀副手，装盾牌槽；系数同 DAGGER_OTHER
     GUN(3.6),
     KNUCKLE(4.8),
     POLE_ARM_SWING(5.0),

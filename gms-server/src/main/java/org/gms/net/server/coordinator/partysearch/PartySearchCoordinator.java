@@ -135,6 +135,7 @@ public class PartySearchCoordinator {
             add(new Pair<>(300, 2));
             add(new Pair<>(Job.WINDARCHER1.getId(), 0));
             add(new Pair<>(Job.EVAN1.getId(), 0));
+            add(new Pair<>(430, 0));
         }};
 
         int i = 0;
@@ -190,13 +191,20 @@ public class PartySearchCoordinator {
     }
 
     public void attachPlayer(Character chr) {
-        upcomers.get(getPartySearchJob(chr.getJob())).attachPlayer(chr);
+        PartySearchEchelon echelon = upcomers.get(getPartySearchJob(chr.getJob()));
+        if (echelon != null) {
+            echelon.attachPlayer(chr);
+        }
     }
 
     public void detachPlayer(Character chr) {
         Job psJob = getPartySearchJob(chr.getJob());
+        PartySearchEchelon echelon = upcomers.get(psJob);
+        if (echelon == null) {
+            return;
+        }
 
-        if (!upcomers.get(psJob).detachPlayer(chr)) {
+        if (!echelon.detachPlayer(chr)) {
             storage.get(psJob).detachPlayer(chr);
         }
     }

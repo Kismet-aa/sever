@@ -26,6 +26,7 @@ import org.gms.client.Client;
 import org.gms.client.creator.novice.BeginnerCreator;
 import org.gms.client.creator.novice.LegendCreator;
 import org.gms.client.creator.novice.NoblesseCreator;
+import org.gms.client.creator.veteran.DualBladeCreator;
 import org.gms.config.GameConfig;
 import org.gms.constants.inventory.ItemConstants;
 import org.gms.net.AbstractPacketHandler;
@@ -108,6 +109,9 @@ public final class CreateCharHandler extends AbstractPacketHandler {
                 break;
             case 2: // Aran #战神
                 status = !GameConfig.getServerBoolean("enable_the_lord_of_war") ? -3 : LegendCreator.createCharacter(c, name, face, hair + hairColor, skinColor, top, bottom, shoes, weapon, gender);
+                break;
+            case 8: // Dark DualBlade #暗影双刀（客户端 CLogin+532 种族值=8，复用原生第9职业槽 v4==8）
+                status = DualBladeCreator.createCharacter(c, name, face, hair + hairColor, skinColor, top, bottom, shoes, weapon, gender);
                 break;
             default:
                 c.sendPacket(PacketCreator.deleteCharResponse(0, 9));

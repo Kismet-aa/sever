@@ -334,6 +334,9 @@ public class Character extends AbstractCharacterObject {
     @Setter
     @Getter
     private Job job = Job.BEGINNER;
+    @Setter
+    @Getter
+    private int subJob = 0;   // 暗影双刀标记：1=双刀(创建即 400 飞侠)，0=普通飞侠（对齐 gms-95）
     @Getter
     @Setter
     private Messenger messenger = null;
@@ -1154,6 +1157,11 @@ public class Character extends AbstractCharacterObject {
         } else if (jobId == 2218) {
             skills[0] = Evan.BLESSING_OF_THE_ONYX;
             skills[1] = Evan.BLAZE;
+        } else if (jobId == 433) { // 暗影双刀 4转 血刀
+            skills[0] = DualBlade.BLADE_MASTERY;   // 双刀奥义
+            skills[1] = DualBlade.MIRROR_IMAGE;    // 幻影镜像
+        } else if (jobId == 434) { // 暗影双刀 5转
+            skills[0] = DualBlade.BLADE_MASTERY;   // 双刀奥义
         }
         for (Integer skillId : skills) {
             if (skillId != 0) {
@@ -1202,6 +1210,27 @@ public class Character extends AbstractCharacterObject {
             this.job = newJob;
         }
 
+        // 暗影双刀：job 430-434 自动标记 subJob=1（双刀），转出双刀线则还原为 0。
+        // 这样无论通过 JobCommand(!job)、转职脚本还是 GM 起号进入双刀，subJob 都正确，
+        // 服务端 katara(SUB_DAGGER) 穿戴校验 canWearEquipment 才能放行（否则静默拒绝、无提示）。
+        int newJobId = newJob.getId();
+        if (newJobId >= 430 && newJobId <= 434) {
+            if (subJob != 1) {
+                subJob = 1;
+            }
+            // 双刀线：自动学习该转职的核心主动技能（1 级）。原因：客户端 DoActiveSkill 施放前会查
+            // 角色已学技能表 GetSkillLevel，若未学(等级0)则直接拦截、无动作。私服快速起号用 !job 直接
+            // 转职，角色技能表为空，故转职时补发核心技能，保证技能可施放、面板可看到等级。
+            learnDualBladeSkills(newJobId);
+        } else if (newJobId < 400 || newJobId >= 440 || newJobId % 1000 >= 100) {
+            // 离开双刀线（非飞侠系 400-439）：清掉双刀标记，防止普通职业误穿 katara
+            if (subJob != 0) {
+                subJob = 0;
+            }
+        }
+
+        // 暗影双刀：私服快速起号，转职 SP/AP 与普通职业一致（保证技能可加点）。
+        // 双刀 430-433 段（jobLevel 2/3）按普通职业逻辑给 SP（job%10==2 → +2，否则 +1）。
         int spGain = 1;
         if (GameConstants.hasSPTable(newJob)) {
             spGain += 2;
@@ -1322,6 +1351,35 @@ public class Character extends AbstractCharacterObject {
         if (GameConfig.getServerBoolean("use_announce_change_job")) {
             if (!this.isGM()) {
                 broadcastAcquaintances(6, I18nUtil.getMessage("Character.Job.Change.message", getName(), GameConstants.ordinal(GameConstants.getJobBranch(newJob)), GameConstants.getJobName(this.job.getId())));        // thanks Vcoc for noticing job name appearing in uppercase here
+            }
+        }
+    }
+
+    /**
+     * 双刀线转职时自动学习该转职的核心主动技能（1 级）。
+     * 技能 ID 以 gms-95 侦察真实 ID 为准（4301001/4311003/4321000~1002/4331003~1004/4341002~1008）。
+     * 已在技能表(>=1级)的技能不重复覆盖，保证玩家自行加点升级不被重置。
+     */
+    private void learnDualBladeSkills(int jobId) {
+        if (SkillFactory.getSkill(4300000) == null) {
+            return; // 服务端 Skill.wz 未加载双刀技能树，跳过（避免误发无效技能）
+        }
+        int[][] jobSkills = {
+                {430, 4301001}, {430, 4301002},                                  // 双刀客1转：三段刺击/双刀加速
+                {431, 4311003},                                                  // 双刀侠2转：旋风斩
+                {432, 4321000}, {432, 4321001}, {432, 4321002},                  // 暗影双刀3转：龙卷风/血刃风暴/疾风乱舞
+                {433, 4331003}, {433, 4331004},                                  // 暗隐双刀4转：幻影镜像(含额外)
+                {434, 4341002}, {434, 4341003}, {434, 4341004},
+                {434, 4341006}, {434, 4341008},                                  // 暗隐双刀5转：幻影一刀/怪物炸弹/双刀暴走/召唤镜像/英雄之意志
+        };
+        for (int[] js : jobSkills) {
+            if (jobId >= js[0]) {
+                int skillId = js[1];
+                Skill skill = SkillFactory.getSkill(skillId);
+                if (skill != null && getSkillLevel(skillId) <= 0) {
+                    int masterLevel = skill.isFourthJob() ? skill.getMaxLevel() : skill.getMaxLevel();
+                    changeSkillLevel(skill, (byte) 1, masterLevel, -1);
+                }
             }
         }
     }
@@ -6266,7 +6324,7 @@ public class Character extends AbstractCharacterObject {
 
     private void levelUpGainSp() {
         if (GameConstants.getJobBranch(job) == 0) {
-            return;
+            return; // 新手(job 0)技能 SP 由 AssignSPProcessor 的 min(level-1,6) 等级公式决定，不在此处给
         }
 
         int spGain = GameConfig.getServerInt("level_up_sp_gain");
@@ -6340,7 +6398,7 @@ public class Character extends AbstractCharacterObject {
             improvingMaxMPLevel = getSkillLevel(improvingMaxMP);
             addhp += Randomizer.rand(10, 14);
             addmp += Randomizer.rand(22, 24);
-        } else if (job.isA(Job.BOWMAN) || job.isA(Job.THIEF) || (job.getId() > 1299 && job.getId() < 1500)) {
+        } else if (job.isA(Job.BOWMAN) || job.isA(Job.THIEF) || job.isA(Job.BLADE_RECRUIT) || (job.getId() > 1299 && job.getId() < 1500)) {
             addhp += Randomizer.rand(20, 24);
             addmp += Randomizer.rand(14, 16);
         } else if (job.isA(Job.GM)) {
@@ -6897,6 +6955,7 @@ public class Character extends AbstractCharacterObject {
         chr.setSkinColor(SkinColor.getById(charactersDO.getSkincolor()));
         chr.setGender(charactersDO.getGender());
         chr.setJob(Job.getById(charactersDO.getJob()));
+        chr.setSubJob(charactersDO.getSubJob() == null ? 0 : charactersDO.getSubJob());
         chr.setFinishedDojoTutorial(charactersDO.getFinishedDojoTutorial() == 1);
         chr.setVanquisherKills(charactersDO.getVanquisherKills());
         chr.setOmokwins(charactersDO.getOmokwins());
@@ -7095,6 +7154,7 @@ public class Character extends AbstractCharacterObject {
         cdo.setSkincolor(chr.getSkinColor().getId());
         cdo.setGender(chr.getGender());
         cdo.setJob(chr.getJob().getId());
+        cdo.setSubJob(chr.getSubJob());
         cdo.setHair(chr.getHair());
         cdo.setFace(chr.getFace());
         if (chr.getMap() == null || (chr.getCashShop() != null && chr.getCashShop().isOpened())) {
@@ -7903,7 +7963,7 @@ public class Character extends AbstractCharacterObject {
 
             try {
                 // Character info
-                try (PreparedStatement ps = con.prepareStatement("INSERT INTO characters (str, dex, luk, `int`, gm, skincolor, gender, job, hair, face, map, meso, spawnpoint, accountid, name, world, hp, mp, maxhp, maxmp, level, ap, sp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
+                try (PreparedStatement ps = con.prepareStatement("INSERT INTO characters (str, dex, luk, `int`, gm, skincolor, gender, job, sub_job, hair, face, map, meso, spawnpoint, accountid, name, world, hp, mp, maxhp, maxmp, level, ap, sp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
                     ps.setInt(1, attrStr);
                     ps.setInt(2, attrDex);
                     ps.setInt(3, attrLuk);
@@ -7912,20 +7972,21 @@ public class Character extends AbstractCharacterObject {
                     ps.setInt(6, skinColor.getId());
                     ps.setInt(7, gender);
                     ps.setInt(8, getJob().getId());
-                    ps.setInt(9, hair);
-                    ps.setInt(10, face);
-                    ps.setInt(11, mapId);
-                    ps.setInt(12, Math.abs(meso.get()));
-                    ps.setInt(13, 0);
-                    ps.setInt(14, accountId);
-                    ps.setString(15, name);
-                    ps.setInt(16, world);
-                    ps.setInt(17, hp);
-                    ps.setInt(18, mp);
-                    ps.setInt(19, maxHp);
-                    ps.setInt(20, maxMp);
-                    ps.setInt(21, level);
-                    ps.setInt(22, remainingAp);
+                    ps.setInt(9, subJob);
+                    ps.setInt(10, hair);
+                    ps.setInt(11, face);
+                    ps.setInt(12, mapId);
+                    ps.setInt(13, Math.abs(meso.get()));
+                    ps.setInt(14, 0);
+                    ps.setInt(15, accountId);
+                    ps.setString(16, name);
+                    ps.setInt(17, world);
+                    ps.setInt(18, hp);
+                    ps.setInt(19, mp);
+                    ps.setInt(20, maxHp);
+                    ps.setInt(21, maxMp);
+                    ps.setInt(22, level);
+                    ps.setInt(23, remainingAp);
 
                     StringBuilder sps = new StringBuilder();
                     for (int j : remainingSp) {
@@ -7933,7 +7994,7 @@ public class Character extends AbstractCharacterObject {
                         sps.append(",");
                     }
                     String sp = sps.toString();
-                    ps.setString(23, sp.substring(0, sp.length() - 1));
+                    ps.setString(24, sp.substring(0, sp.length() - 1));
 
                     int updateRows = ps.executeUpdate();
                     if (updateRows < 1) {

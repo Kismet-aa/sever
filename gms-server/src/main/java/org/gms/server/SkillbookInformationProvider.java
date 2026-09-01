@@ -73,7 +73,12 @@ public class SkillbookInformationProvider {
     }
 
     private static boolean is4thJobSkill(int itemid) {
-        return itemid / 10000 % 10 == 2;
+        // 暗影双刀 433(血刀)/434(暗影双刀) 为四转/五转，按四转技能书处理
+        int job = itemid / 10000;
+        if (job >= 433 && job <= 434) {
+            return true;
+        }
+        return job % 10 == 2;
     }
 
     private static boolean isSkillBook(int itemid) {

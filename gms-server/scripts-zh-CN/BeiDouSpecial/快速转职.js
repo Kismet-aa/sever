@@ -25,8 +25,17 @@ function action(mode, type, selection) {
             cm.sendNext("嗨，我是 #b全职业转职官#k 我可以帮助你快速转职哦~~！");
         } else if (status == 1) {
             var jobid = cm.getJobId();
+            var isDual = cm.getPlayer().getSubJob() == 1;
             var where = "你想转职为一名？\r\n#b";
-            if (jobid % 100 == 0) {
+            if ((jobid == 400 && isDual) || (jobid >= 430 && jobid <= 434)) {
+                // 双刀菜单：显示下一转选项（转职链：新手->飞侠(10)->见习刀客(20)->双刀客(30)->双刀侠(55)->血刀(70)->暗影双刀(120)）
+                if (jobid == 400) where += "#L430#见习刀客(二转)#l \r\n";
+                else if (jobid == 430) where += "#L431#双刀客(二转进阶)#l \r\n";
+                else if (jobid == 431) where += "#L432#双刀侠(三转)#l \r\n";
+                else if (jobid == 432) where += "#L433#血刀(三转进阶)#l \r\n";
+                else if (jobid == 433) where += "#L434#暗影双刀(四转)#l \r\n";
+                else where += "你已经完成全部转职！\r\n";
+            } else if (jobid % 100 == 0) {
                 switch (Math.floor(jobid / 100)) {
                     case 0:
                         where += "#L100#战士#l #L200#法师#l #L300#弓箭手#l #L400#飞侠#l #L500#海盗#l \r\n";
@@ -80,7 +89,26 @@ function action(mode, type, selection) {
         } else if (status == 2) {
             var changeto = selection;
             var jobid = cm.getJobId();
-            if (jobid % 1000 == 0) {
+            var isDual = cm.getPlayer().getSubJob() == 1;
+            if ((jobid == 400 && isDual) || (jobid >= 430 && jobid <= 434)) {
+                // 双刀转职链：400(subJob=1)->430(20级)->431(30级)->432(55级)->433(70级)->434(120级)
+                var nextJob = changeto;
+                var req = 999;
+                if (jobid == 400) { req = 20; }
+                else if (jobid == 430) { req = 30; }
+                else if (jobid == 431) { req = 55; }
+                else if (jobid == 432) { req = 70; }
+                else if (jobid == 433) { req = 120; }
+                if (cm.getChar().getLevel() >= req) {
+                    cm.changeJobById(nextJob);
+                    var tag = (jobid == 400 ? "二转" : jobid == 430 ? "二转进阶" : jobid == 431 ? "三转" : jobid == 432 ? "三转进阶" : "四转");
+                    cm.dropMessage(5,"【转职系统】玩家 [" + cm.getPlayer() + "] 双刀" + tag);
+                    // 四转(434)自动初始化职业技能等级
+                    if (jobid == 433) { initializeFourthJobSkills(nextJob); }
+                } else {
+                    cm.sendOk("你还没有满足转职条件！(需要 " + req + " 级)");
+                }
+            } else if (jobid % 1000 == 0) {
                 if (cm.getChar().getLevel() >= 8 && changeto == 200 || cm.getPlayer().getLevel() >= 10) {
                     cm.changeJobById(changeto);
                     cm.dropMessage(5,"【转职系统】玩家 [" + cm.getPlayer() + "] 快速一转");

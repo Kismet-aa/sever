@@ -644,7 +644,7 @@ public class ItemInformationProvider {
 
     public WeaponType getWeaponType(int itemId) {
         int cat = (itemId / 10000) % 100;
-        WeaponType[] type = {WeaponType.SWORD1H, WeaponType.GENERAL1H_SWING, WeaponType.GENERAL1H_SWING, WeaponType.DAGGER_OTHER, WeaponType.NOT_A_WEAPON, WeaponType.NOT_A_WEAPON, WeaponType.NOT_A_WEAPON, WeaponType.WAND, WeaponType.STAFF, WeaponType.NOT_A_WEAPON, WeaponType.SWORD2H, WeaponType.GENERAL2H_SWING, WeaponType.GENERAL2H_SWING, WeaponType.SPEAR_STAB, WeaponType.POLE_ARM_SWING, WeaponType.BOW, WeaponType.CROSSBOW, WeaponType.CLAW, WeaponType.KNUCKLE, WeaponType.GUN};
+        WeaponType[] type = {WeaponType.SWORD1H, WeaponType.GENERAL1H_SWING, WeaponType.GENERAL1H_SWING, WeaponType.DAGGER_OTHER, WeaponType.SUB_DAGGER, WeaponType.NOT_A_WEAPON, WeaponType.NOT_A_WEAPON, WeaponType.WAND, WeaponType.STAFF, WeaponType.NOT_A_WEAPON, WeaponType.SWORD2H, WeaponType.GENERAL2H_SWING, WeaponType.GENERAL2H_SWING, WeaponType.SPEAR_STAB, WeaponType.POLE_ARM_SWING, WeaponType.BOW, WeaponType.CROSSBOW, WeaponType.CLAW, WeaponType.KNUCKLE, WeaponType.GUN};
         if (cat < 30 || cat > 49) {
             return WeaponType.NOT_A_WEAPON;
         }
@@ -1891,6 +1891,20 @@ public class ItemInformationProvider {
             return true;
         }
 
+        // 暗影双刀 katara(1342xxxx) 副手限制（对齐 gms-95）：
+        // katara 装盾牌槽(-10)，仅双刀(job 430-434)可装备，且必须主手为短剑(DAGGER)。
+        // 注意：subJob 只是创建标记，GM 用 !job 命令/转职脚本起号时不会设置，因此以 job 段为准。
+        if (getWeaponType(id) == WeaponType.SUB_DAGGER) {
+            boolean isDualBlade = chr.getJob().getId() >= 430 && chr.getJob().getId() <= 434;
+            Item mainWeapon = chr.getInventory(InventoryType.EQUIPPED).getItem((short) -11);
+            boolean hasDagger = mainWeapon != null
+                    && (getWeaponType(mainWeapon.getItemId()) == WeaponType.DAGGER_THIEVES
+                    || getWeaponType(mainWeapon.getItemId()) == WeaponType.DAGGER_OTHER);
+            if (!isDualBlade || !hasDagger) {
+                equip.wear(false);
+                return false;
+            }
+        }
 
         boolean highfivestamp = false;
         /* Removed check above for message ><

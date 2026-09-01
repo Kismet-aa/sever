@@ -58,6 +58,7 @@ public abstract class CharacterFactory {
 
         newCharacter.setLevel(recipe.getLevel());
         newCharacter.setJob(recipe.getJob());
+        newCharacter.setSubJob(recipe.getSubJob());
         newCharacter.setMapId(recipe.getMap());
 
         Inventory equipped = newCharacter.getInventory(InventoryType.EQUIPPED);

@@ -71,6 +71,9 @@ public class CharactersDO implements Serializable {
 
     private Integer job;
 
+    @Column("sub_job")
+    private Integer subJob;
+
     private Integer skincolor;
 
     private Integer gender;

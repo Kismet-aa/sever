@@ -73,13 +73,15 @@ public class AssignSPProcessor {
             if (skillid % 10000000 > 999 && skillid % 10000000 < 1003) {
                 int total = 0;
                 for (int i = 0; i < 3; i++) {
-                    total += player.getSkillLevel(SkillFactory.getSkill(player.getJobType() * 10000000 + 1000 + i));
+                    // 用 int 重载(未学=0)，不能用 Skill 重载(未学按满级回退，会把未学技能算成满级，导致 total 虚高、新手 SP 恒负)
+                    total += player.getSkillLevel(player.getJobType() * 10000000 + 1000 + i);
                 }
                 remainingSp = Math.min((player.getLevel() - 1), 6) - total;
                 isBeginnerSkill = true;
             }
             Skill skill = SkillFactory.getSkill(skillid);
-            int curLevel = player.getSkillLevel(skill);
+            // 用 int 重载取真实已学等级(未学=0)；Skill 重载会把未学技能按满级回退，导致 curLevel+1<=maxLv 恒不成立、加点被拒
+            int curLevel = player.getSkillLevel(skillid);
             if ((remainingSp > 0 && curLevel + 1 <= (skill.isFourthJob() ? player.getMasterLevel(skill) : skill.getMaxLevel()))) {
                 if (!isBeginnerSkill) {
                     player.gainSp(-1, GameConstants.getSkillBook(skillid / 10000), false);

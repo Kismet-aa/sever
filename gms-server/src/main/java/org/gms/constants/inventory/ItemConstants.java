@@ -244,7 +244,7 @@ public final class ItemConstants {
     }
 
     public static boolean isNewCharDefaultFace(int job, int gender, int faceId) {
-        if (job == 0 || job == 1) {
+        if (job == 0 || job == 1 || job == 8) { // 8=暗影双刀，复用冒险家外观
             return switch (gender) {
                 case 0 -> faceId == 20000 || faceId == 20001 || faceId == 20002;
                 case 1 -> faceId == 21000 || faceId == 21001 || faceId == 21002;
@@ -278,7 +278,7 @@ public final class ItemConstants {
     }
 
     public static boolean isNewCharDefaultTop(int job, int gender, int topId) {
-        if (job == 0 || job == 1) {
+        if (job == 0 || job == 1 || job == 8) { // 8=暗影双刀，复用冒险家外观
             return switch (gender) {
                 case 0 -> topId == 1040002 || topId == 1040006 || topId == 1040010;
                 case 1 -> topId == 1041002 || topId == 1041006 || topId == 1041010 || topId == 1041011;
@@ -292,7 +292,7 @@ public final class ItemConstants {
     }
 
     public static boolean isNewCharDefaultBottom(int job, int gender, int bottomId) {
-        if (job == 0 || job == 1) {
+        if (job == 0 || job == 1 || job == 8) { // 8=暗影双刀，复用冒险家外观
             return switch (gender) {
                 case 0 -> bottomId == 1060002 || bottomId == 1060006;
                 case 1 -> bottomId == 1061002 || bottomId == 1061008;
@@ -306,7 +306,7 @@ public final class ItemConstants {
     }
 
     public static boolean isNewCharDefaultShoes(int job, int shoesId) {
-        if (job == 0 || job == 1) {
+        if (job == 0 || job == 1 || job == 8) { // 8=暗影双刀，复用冒险家外观
             return shoesId == 1072001 || shoesId == 1072005 || shoesId == 1072037 || shoesId == 1072038;
         } else if (job == 2) {
             return shoesId == 1072383;
@@ -316,7 +316,7 @@ public final class ItemConstants {
     }
 
     public static boolean isNewCharDefaultWeapon(int job, int weaponId) {
-        if (job == 0 || job == 1) {
+        if (job == 0 || job == 1 || job == 8) { // 8=暗影双刀，复用冒险家外观
             return weaponId == 1302000 || weaponId == 1322005 || weaponId == 1312004;
         } else if (job == 2) {
             return weaponId == 1442079;
