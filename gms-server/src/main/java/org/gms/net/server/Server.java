@@ -55,6 +55,7 @@ import org.gms.net.server.guild.Guild;
 import org.gms.net.server.guild.GuildCharacter;
 import org.gms.net.server.task.*;
 import org.gms.net.server.world.World;
+import org.gms.net.server.task.WeatherTask;
 import org.gms.server.CashShop.CashItemFactory;
 import org.gms.server.SkillbookInformationProvider;
 import org.gms.server.ThreadManager;
@@ -450,6 +451,9 @@ public class Server {
         if (canDeploy) {
             world.setServerMessage(GameConfig.getWorldString(i, "server_message"));
 
+            // 天气/昼夜系统：每个 world 注册一个 WeatherTask，负责自动轮转 + 周期广播天空状态
+            TimerManager.getInstance().register(new WeatherTask(world), WeatherTask.INTERVAL_MS, WeatherTask.INTERVAL_MS);
+
             log.info(I18nUtil.getLogMessage("Server.initWorld.info2"), i);
             return i;
         } else {
@@ -684,6 +688,12 @@ public class Server {
             futures.add(initExecutor.submit(CashItemFactory::loadAllCashItems));
             futures.add(initExecutor.submit(Quest::loadAllQuests));
             futures.add(initExecutor.submit(SkillbookInformationProvider::loadAllSkillbookInformation));
+            // Load the GeoIP database for per-IP (independent) weather mode. A missing file
+            // only degrades to UTC and must never block startup.
+            futures.add(initExecutor.submit(() -> {
+                org.gms.server.weather.GeoIpService.init(System.getProperty("weather.geoip.db", "wz/GeoLite2-City.mmdb"));
+                return null;
+            }));
             // Wait on all async tasks to complete
             for (Future<?> future : futures) {
                 future.get();

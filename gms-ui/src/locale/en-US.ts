@@ -6,6 +6,7 @@ import gachapon from '@/views/game/gachapon/locale/en-US';
 import commandInfo from '@/views/game/commandInfo/locale/en-US';
 import dailyCheckin from '@/views/game/dailyCheckin/locale/en-US';
 import setItem from '@/views/game/setItem/locale/en-US';
+import weather from '@/views/game/weather/locale/en-US';
 import workplace from '@/views/dashboard/workplace/locale/en-US';
 import informationSearch from '@/views/dashboard/informationSearch/locale/en-US';
 import account from '@/views/account/locale/en-US';
@@ -30,6 +31,7 @@ export default {
   'menu.game.file': 'File',
   'menu.game.dailyCheckin': 'Daily Check-In',
   'menu.game.setItem': 'Set Item',
+  'menu.game.weather': 'Weather',
   'menu.game.autoban': 'Autoban',
   'menu.account': 'Account',
   'menu.account.list': 'Account List',
@@ -62,6 +64,7 @@ export default {
   ...inventory,
   ...dailyCheckin,
   ...setItem,
+  ...weather,
   ...config,
   ...autoban,
 };

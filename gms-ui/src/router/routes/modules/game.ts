@@ -142,6 +142,16 @@ const GAME: AppRouteRecordRaw = {
         roles: ['admin'],
       },
     },
+    {
+      path: 'weather',
+      name: 'weather',
+      component: () => import('@/views/game/weather/index.vue'),
+      meta: {
+        locale: 'menu.game.weather',
+        requiresAuth: true,
+        roles: ['admin'],
+      },
+    },
   ],
 };
 

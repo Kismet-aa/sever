@@ -1965,6 +1965,15 @@ public class MapleMap {
         }
     }
 
+    /** Borrowed monster spawn anchors used by the optional nocturnal ambient encounter system. */
+    public List<Point> getNocturnalSpawnPositions() {
+        List<Point> positions = new ArrayList<>();
+        for (SpawnPoint sp : getAllMonsterSpawn()) {
+            positions.add(sp.getPosition());
+        }
+        return positions;
+    }
+
     public void spawnAllMonsterIdFromMapSpawnList(int id) {
         spawnAllMonsterIdFromMapSpawnList(id, 1, false);
     }
@@ -2636,6 +2645,10 @@ public class MapleMap {
 
         chr.receivePartyMemberHP();
         announcePlayerDiseases(chr.getClient());
+
+        // Push current world weather / day-night state to the entering player immediately,
+        // so they don't wait up to one WeatherTask interval to see the correct sky.
+        org.gms.server.weather.WeatherPackets.sendTo(chr);
     }
 
     private static void announcePlayerDiseases(final Client c) {

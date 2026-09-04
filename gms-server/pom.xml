@@ -51,6 +51,7 @@
         <mybatis-flex.version>1.8.9</mybatis-flex.version>
         <swagger.version>2.5.0</swagger.version>
     <kotlin.version>2.3.10</kotlin.version>
+        <geoip2.version>4.0.1</geoip2.version>
     </properties>
 
     <dependencyManagement>
@@ -132,6 +133,11 @@
             <artifactId>mybatis-flex-processor</artifactId>
             <version>${mybatis-flex.version}</version>
             <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.maxmind.geoip2</groupId>
+            <artifactId>geoip2</artifactId>
+            <version>${geoip2.version}</version>
         </dependency>
 
         <!-- Database -->
