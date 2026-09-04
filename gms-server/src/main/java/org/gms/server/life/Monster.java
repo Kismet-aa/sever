@@ -97,6 +97,15 @@ public class Monster extends AbstractLoadedLife {
     private int mp;
     private WeakReference<Character> controller = new WeakReference<>(null);
     private boolean controllerHasAggro, controllerKnowsAboutAggro, controllerHasPuppet;
+    private boolean nocturnal = false;
+
+    public void setNocturnal(boolean nocturnal) {
+        this.nocturnal = nocturnal;
+    }
+
+    public boolean isNocturnal() {
+        return nocturnal;
+    }
     private final Collection<MonsterListener> listeners = new LinkedList<>();
     private final EnumMap<MonsterStatus, MonsterStatusEffect> stati = new EnumMap<>(MonsterStatus.class);
     private final ArrayList<MonsterStatus> alreadyBuffed = new ArrayList<>();

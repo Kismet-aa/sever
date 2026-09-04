@@ -6,6 +6,7 @@ import gachapon from '@/views/game/gachapon/locale/zh-CN';
 import commandInfo from '@/views/game/commandInfo/locale/zh-CN';
 import dailyCheckin from '@/views/game/dailyCheckin/locale/zh-CN';
 import setItem from '@/views/game/setItem/locale/zh-CN';
+import weather from '@/views/game/weather/locale/zh-CN';
 import workplace from '@/views/dashboard/workplace/locale/zh-CN';
 import informationSearch from '@/views/dashboard/informationSearch/locale/zh-CN';
 import account from '@/views/account/locale/zh-CN';
@@ -32,6 +33,7 @@ export default {
   'menu.game.dailyCheckin': '每日签到',
   'menu.game.windowCashShop': '窗口商城管理',
   'menu.game.setItem': '套装管理',
+  'menu.game.weather': '天气管理',
   'menu.game.autoban': '自动封禁',
   'menu.account': '玩家管理',
   'menu.account.list': '账户列表',
@@ -66,6 +68,7 @@ export default {
   ...inventory,
   ...dailyCheckin,
   ...setItem,
+  ...weather,
   ...config,
   ...autoban,
 };

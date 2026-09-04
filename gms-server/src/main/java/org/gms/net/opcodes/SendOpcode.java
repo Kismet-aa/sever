@@ -372,6 +372,8 @@ public enum SendOpcode implements Opcode {
     USERINFOEX_RESULT(0x3716), // 其他玩家装备完整属性（含戒5/戒6，供客户端查看界面显示）
     EQUIP_VIEW_STATE(0x3718), // 登录/切换开关时下发"是否允许他人查看装备属性"状态（客户端初始化勾选框）
     CASH_SHOP_WINDOW_SYNC(0x3731), // 窗口化商城：服务器->客户端同步（响应/目录/购买结果等）
+    WEATHER_SYNC(0x373D), // 天气/昼夜世界状态（客户端 Weather_HandleWorldState 解析）
+    LAMP_PREVIEW(0x373F), // !lamp 预览落点（客户端 Lamp_HandlePreviewPacket 解析）
     ;
 
     private int code = -2;

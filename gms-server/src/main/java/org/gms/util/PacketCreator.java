@@ -6962,6 +6962,8 @@ public class PacketCreator {
         return p;
     }
 
+
+
     /**
      * Sends a "job advance" packet to the guild or family.
      * <p>
@@ -7893,6 +7895,47 @@ public class PacketCreator {
     public static Packet equipViewState(boolean allow) {
         OutPacket p = OutPacket.create(SendOpcode.EQUIP_VIEW_STATE);
         p.writeByte(allow ? 1 : 0);
+        return p;
+    }
+
+    // ===== 天气/昼夜系统（客户端 Weather_HandleWorldState 解析 LP 0x373D） =====
+    // 字段顺序与客户端解码严格一致（见 downloaded weather-time-systems 的 WeatherPackets.weatherSync）。
+    // 这些值由 org.gms.server.weather.WeatherService 提供，本方法只负责编码。
+    public static Packet weatherSync(short minuteOfDay,
+                                     int msPerGameMinute,
+                                     byte sky,
+                                     byte flags,
+                                     int skyElapsedSec,
+                                     byte tintR,
+                                     byte tintG,
+                                     byte tintB,
+                                     short rainbowSecsLeft,
+                                     byte palette,
+                                     int skyElapsedMs,
+                                     int skyToken) {
+        OutPacket p = OutPacket.create(SendOpcode.WEATHER_SYNC);
+        p.writeShort(minuteOfDay);      // 0: 当前世界时刻（分钟，0..1439）
+        p.writeInt(msPerGameMinute);    // 2: 1 游戏分钟 = 多少真实毫秒
+        p.writeByte(sky);               // 6: 天空类型（0..N）
+        p.writeByte(flags);             // 7: FLAG_SNAP/FROZEN/BARESKY 等位
+        p.writeInt(skyElapsedSec);      // 8: 天空停留秒数
+        p.writeByte(tintR);             // 12: 色调 R
+        p.writeByte(tintG);             // 13: 色调 G
+        p.writeByte(tintB);             // 14: 色调 B
+        p.writeShort(rainbowSecsLeft);  // 15: 彩虹剩余秒数
+        p.writeByte(palette);           // 17: 调色板索引
+        p.writeInt(skyElapsedMs);       // 18: 天空停留毫秒
+        p.writeInt(skyToken);           // 22: 天空版本令牌（客户端去重用）
+        return p;
+    }
+
+    // !lamp 预览落点（客户端 Lamp_HandlePreviewPacket 解析 LP 0x373F）
+    public static Packet lampPreview(int id, int mapId, int x, int y) {
+        OutPacket p = OutPacket.create(SendOpcode.LAMP_PREVIEW);
+        p.writeInt(id);
+        p.writeInt(mapId);
+        p.writeInt(x);
+        p.writeInt(y);
         return p;
     }
 
