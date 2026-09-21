@@ -27,6 +27,9 @@ import org.gms.client.Client;
 import org.gms.client.Job;
 import org.gms.client.Skill;
 import org.gms.client.SkillFactory;
+import org.gms.client.inventory.InventoryType;
+import org.gms.client.inventory.Item;
+import org.gms.client.inventory.WeaponType;
 import org.gms.config.GameConfig;
 import org.gms.constants.game.GameConstants;
 import org.gms.constants.id.MapId;
@@ -38,6 +41,7 @@ import org.gms.constants.skills.NightWalker;
 import org.gms.constants.skills.Rogue;
 import org.gms.constants.skills.WindArcher;
 import org.gms.net.packet.InPacket;
+import org.gms.server.ItemInformationProvider;
 import org.gms.server.StatEffect;
 import org.gms.server.partyquest.Pyramid;
 import org.gms.util.I18nUtil;
@@ -63,6 +67,15 @@ public final class CloseRangeDamageHandler extends AbstractDealDamageHandler {
         chr.getAutobanManager().spam(8);*/
 
         AttackInfo attack = parseDamage(p, chr, false, false);
+
+        // ★ 暗影双刀 katara 校验(服务端兜底)。
+        //   gms-95 客户端在释放 430-434 段技能前会检查副手 katara(1342xxxx, 盾牌槽 -10),
+        //   没装备时客户端根本不会发动作包; 而本服客户端是 v83, 它的技能表里没有 430-434 段,
+        //   客户端不做任何武器限制 —— 之前空手/无副手也能把双刀技能打满伤害, 就是缺这一层。
+        if (!dualBladeWeaponAllowed(chr, attack.skill)) {
+            return;                                  // 静默丢弃该攻击包: 不结算伤害、不断开
+        }
+
         if (chr.getBuffEffect(BuffStat.MORPH) != null) {
             if (chr.getBuffEffect(BuffStat.MORPH).isMorphWithoutAttack()) {
                 // How are they attacking when the client won't let them?
@@ -206,5 +219,27 @@ public final class CloseRangeDamageHandler extends AbstractDealDamageHandler {
 
     private boolean isRageOfPharaoh(int skillId) {
         return skillId % 10000000 == 1020;
+    }
+
+    /**
+     * 暗影双刀武器校验: 430-434 段的主动技能要求副手为 katara。
+     *
+     * <p>gms-95 客户端在 CUserLocal 释放技能前就检查了 katara(1342xxxx, 装盾牌槽 -10),
+     * 没装备时连动作都不会发, 所以服务端原本不需要再查。本服客户端是 v83, 技能表里
+     * 没有 430-434 段, 客户端不做任何武器限制, 因此必须由服务端兜底。
+     *
+     * <p>判定与 {@code ItemInformationProvider.canWearEquipment} 里 katara 的穿戴规则同源:
+     * 槽位 -10 + 武器类型 SUB_DAGGER。
+     *
+     * @param skillId 攻击包里的技能 ID (0 = 普攻)
+     * @return true 表示放行; false 表示该技能因缺少 katara 应被丢弃
+     */
+    private boolean dualBladeWeaponAllowed(Character chr, int skillId) {
+        if (skillId < 4300000 || skillId > 4349999) {
+            return true;        // 非双刀技能段(含普攻 skill==0): 一律放行
+        }
+        Item katara = chr.getInventory(InventoryType.EQUIPPED).getItem((short) -10);
+        return katara != null
+                && ItemInformationProvider.getInstance().getWeaponType(katara.getItemId()) == WeaponType.SUB_DAGGER;
     }
 }

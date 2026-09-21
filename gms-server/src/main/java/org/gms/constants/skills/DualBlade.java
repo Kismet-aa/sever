@@ -36,18 +36,41 @@ public class DualBlade {
 
     // 暗影双刀 3转 (432)
     public static final int TORNADO_SPIN = 4321000;     // 龙卷风
-    public static final int BLOODY_STORM = 4321001;     // 血刃风暴
-    public static final int DANCING_BLADE = 4321002;    // 疾风乱舞
+    // [2026-09-22 清理] 删掉 TORNADO_SPIN_ATTACK_OLD(4321001) / FLASHBANG_OLD(4321002):
+    //   与下面的 TORNADO_SPIN_ATTACK / FLASHBANG **同值**, 且零引用 —— 留着只会让人选错。
 
-    // 暗隐双刀 4转 (433)
-    public static final int MIRROR_IMAGE = 4331003;     // 幻影镜像
-    public static final int MIRROR_IMAGE_EXTRA = 4331004;
+    // 以下按**技能 ID 升序**排列(因此 431/432/433/434 段混在一起, 不是按转职分段)
+    // ★ID 以 gms-95 客户端 DoActiveSkill 分发树为准：
+    //   4331002 = 镜像分身(StatChange, rShadowPartner==4331002)，
+    //   4331003 = 猫头鹰之灵，4331004 = upperStab，4331005 = 俯冲突击。
+    //   旧的 4331003/4331004 命名与实际 ID 错位，会把猫头鹰当镜像分身。
+    // [2026-09-22 清理] 删掉 MIRROR_IMAGE_EXTRA(4331003): 名字写着"镜像",
+    //   实际是猫头鹰之灵, 与 OWL_SPIRIT 撞值 —— 引用它会把猫头鹰当成分身处理。
+    public static final int MIRROR_IMAGE = 4331002;     // 幻影镜像
+    public static final int BLOODY_STORM = 4331000;     // 血刃风暴
+    public static final int OWL_SPIRIT = 4331003;       // 猫头鹰之灵
+    public static final int UPPER_STAB = 4331004;       // 上刺
+    public static final int FLYING_ASSAULTER = 4331005; // 俯冲突击
+    public static final int SELF_HASTE = 4311001;       // 自我敏捷
+    public static final int FATAL_BLOW = 4311002;       // 致命一击
+    public static final int TORNADO_SPIN_ATTACK = 4321001; // 旋风攻击
+    public static final int FLASHBANG = 4321002;        // 闪光弹
+    public static final int FLASH_JUMP_DB = 4321003;    // 二段跳
+    public static final int MAPLE_WARRIOR_DB = 4341000; // 勇士
+    public static final int FINAL_CUT = 4341002;        // 终极斩
+    public static final int SUDDEN_RAID = 4341004;      // 突袭
+    public static final int CHAINS_OF_HELL = 4341005;   // 地狱锁链
+    public static final int THORNS = 4341007;           // 荆棘
 
     // 暗隐双刀 5转 (434)
-    public static final int PHANTOM_BLOW = 4341002;     // 幻影一刀
+    // ★[2026-09-22] 这一段的旧命名与上面的 4转块**同值冲突**, 按 gms-95 分发树订正:
+    //     4341002 终极斩 FINAL_CUT   (旧名 PHANTOM_BLOW 幻影一刀, 已删)
+    //     4341004 突袭   SUDDEN_RAID (旧名 BLADE_FURY  双刀暴走, 已删)
+    //     4341007 荆棘   THORNS      —— 注意 BLADE_MASTERY 也是 4341007, **同值异名**;
+    //             它在 Character.java 里被当作 434 职业的"双刀奥义"使用, 保留原名不动,
+    //             只是这里记一笔: 改这段前先确认服务端 WZ 里 4341007 到底是哪个技能。
     public static final int MONSTER_BOMB = 4341003;     // 怪物炸弹（三栖）
-    public static final int BLADE_FURY = 4341004;       // 双刀暴走
     public static final int MIRRORED_TARGET = 4341006;  // 召唤镜像
-    public static final int BLADE_MASTERY = 4341007;    // 双刀奥义
+    public static final int BLADE_MASTERY = 4341007;    // 434 职业"双刀奥义"(与 THORNS 同 ID)
     public static final int HEROS_WILL_DB = 4341008;    // 英雄之意志
 }

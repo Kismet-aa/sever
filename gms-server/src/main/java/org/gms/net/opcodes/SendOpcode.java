@@ -374,6 +374,7 @@ public enum SendOpcode implements Opcode {
     CASH_SHOP_WINDOW_SYNC(0x3731), // 窗口化商城：服务器->客户端同步（响应/目录/购买结果等）
     WEATHER_SYNC(0x373D), // 天气/昼夜世界状态（客户端 Weather_HandleWorldState 解析）
     LAMP_PREVIEW(0x373F), // !lamp 预览落点（客户端 Lamp_HandlePreviewPacket 解析）
+    CHAT_EMOTICON(0x3733), // 聊天表情包：广播给同地图玩家（int 角色ID + int 表情ID）
     ;
 
     private int code = -2;

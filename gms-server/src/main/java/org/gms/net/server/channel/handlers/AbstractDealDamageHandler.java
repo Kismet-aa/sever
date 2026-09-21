@@ -244,6 +244,11 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                 }
             }
             long dptAttackDamage = 0L;
+            // 影子(镜像分身 / 影分身)在不在 —— 服务端自己就知道:
+            // StatEffect 把 4111002(隐士) / 14111000(夜行者) / 4331002(暗影双刀 镜像分身)
+            // 都映射成 BuffStat.SHADOWPARTNER, 且 value 存的就是技能数据的 x(=影子伤害比例)。
+            // 下面记账时用得到, 这里先取一次。
+            final boolean dptHasShadow = player.getBuffEffect(BuffStat.SHADOWPARTNER) != null;
             for (Integer oned : attack.allDamage.keySet()) {
                 final Monster monster = map.getMonsterByOid(oned);
                 if (monster != null) {
@@ -606,6 +611,17 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
 
                         map.damageMonster(player, monster, totDamageToOneMonster);
                     }
+
+                    // chain-pull: 暗影双刀 地狱锁链 (4341005)
+                    // v83 客户端既没有 HookAndHit 处理器也没有 MonsterMagnet 处理器，
+                    // 无法自行构造 SPECIAL_MOVE(0x5B) 拉怪包；改由服务端在命中结算后
+                    // 对存活的非 Boss 怪物执行拉取，复用 Monster Magnet 同一套语义
+                    // (catchMonster 动画 + aggro 转移)，技能伤害本身不受影响。
+                    if (attack.skill == DualBlade.CHAINS_OF_HELL && monster.isAlive() && !monster.isBoss()) {
+                        map.broadcastMessage(player, PacketCreator.catchMonster(monster.getObjectId(), (byte) 1), false);
+                        monster.aggroMonsterDamage(player, 1);
+                        monster.aggroSwitchController(player, true);
+                    }
                     if (monster.isBuffed(MonsterStatus.WEAPON_REFLECT) && !attack.magic) {
                         for (MobSkillId msId : monster.getSkills()) {
                             if (msId.type() == MobSkillType.PHYSICAL_AND_MAGIC_COUNTER) {
@@ -626,7 +642,47 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                     }
                 }
             }
-            player.dptOnDamage(attack.skill, dptAttackDamage);
+            // 影子那部分单独挂到影子技能名下, 攻击技能行只留本体。
+            //
+            // ★ 影子伤害**自己算**, 不从包里的后半段取。
+            //   客户端 CalcDamage::PDamage(0x79023C) 的契约是:
+            //       dmg[i + nHalf] = dmg[i] * ratio / 100        (ratio = 影子技能的 x, <= 100)
+            //   所以 总伤害 = 本体 x (1 + ratio/100)  =>  影子 = 总 x ratio / (100 + ratio)
+            //   而 ratio 就是服务端自己持有的 BuffStat.SHADOWPARTNER 的 value
+            //   (StatEffect 里 4111002 / 14111000 / 4331002 都映射到它, value = 技能数据的 x),
+            //   与客户端用的是同一个数 —— 不需要依赖包里的段值布局。
+            final Integer shadowRatioValue = player.getBuffedValue(BuffStat.SHADOWPARTNER);
+            final int shadowRatio = (shadowRatioValue != null) ? shadowRatioValue : 0;
+            // ★ 客户端"挂着影子也不翻段"的例外表 —— 95 的 is_mirror_excepted_skill(@0x720AA0),
+            //   插件 DualBlade_ShadowFactor 用的是同一张:
+            //       4331003(猫头鹰之灵) 4321002(闪光弹) 4341003(怪物炸弹) 4341004(突袭)
+            //   这几个技能影子**不追打**、段数不翻倍, 所以总量里压根没有影子那半 ——
+            //   再按 ratio/(100+ratio) 反推, 就会把本体切走一块、并凭空造出一行"镜像分身"。
+            final boolean dptSkillShadowed = !(attack.skill == 4331003 || attack.skill == 4321002
+                    || (attack.skill >= 4341003 && attack.skill <= 4341004));
+            // ★ 上报优先: 段值是客户端算的, 它报的数**就是**影子实际打出的伤害, 不用反推。
+            //   双刀(43x)一律采信, 包括"影子=0"(例外技能不翻段) —— 那也是一条有效信息,
+            //   若当成"没上报"退回反推, 本体反而会被切走一块。
+            //   返回 -1 = 本次没收到上报(旧客户端 / 其它职业) -> 退回下面的反推。
+            final long dptReportedShadow = player.dptConsumeReportedShadowDamage();
+            final long dptShadow;
+            if (player.getJob().getId() / 10 == 43 && dptReportedShadow >= 0L) {
+                dptShadow = dptReportedShadow;
+            } else if (dptHasShadow && shadowRatio > 0 && dptSkillShadowed) {
+                // 反推: 总 = 本体 x (1 + ratio/100)  =>  影子 = 总 x ratio / (100 + ratio)
+                // (隐士 4111002 / 夜行者 14111000 —— 服务端自己发的 buff, 客户端必然翻段)
+                dptShadow = dptAttackDamage * shadowRatio / (100L + shadowRatio);
+            } else {
+                dptShadow = 0L;
+            }
+            if (dptShadow > 0) {
+                // 影子技能 id 用服务端自己记的 buff 来源(4331002 镜像分身 / 4111002 隐士 / 14111000 夜行者)
+                final int shadowSkillId = player.getBuffSource(BuffStat.SHADOWPARTNER);
+                player.dptOnDamage(attack.skill, dptAttackDamage - dptShadow);
+                player.dptOnDamage(shadowSkillId > 0 ? shadowSkillId : 4331002, dptShadow);
+            } else {
+                player.dptOnDamage(attack.skill, dptAttackDamage);
+            }
             if (teleportBeforePosForDistanceCheck != null) {
                 player.consumeTeleportDistanceCheckContext();
             }
@@ -1001,10 +1057,22 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                     }
                 }
                 if (shadowPartner) {
-                    // For shadow partner, the second half of the hits only do 50% damage. So calc that
-                    // in for the crit effects.
+                    // 影子段上限按该影子技能自己的 x% 算, 不再写死 GMS 的 50%。
+                    // 来源: StatEffect 里 BuffStat.SHADOWPARTNER 的 value 存的就是技能数据的 x
+                    //   (Hermit.SHADOW_PARTNER 4111002 / NightWalker 14111000 /
+                    //    DualBlade.MIRROR_IMAGE 4331002)。
+                    // 客户端 CalcDamage::PDamage 用的也是同一个 x:
+                    //   0x79021A  ratio = GetLevelData(shadowSkill, lv).x
+                    //   0x79023C  dmg[i] = dmg[i-nHalf] * ratio / 100
+                    // 例如 4331002: Lv1 x=22, Lv10 x=31, Lv20 x=50, Lv29 x=59, Lv30 x=80。
+                    // 两边必须同源, 否则 21 级以上(x>50)会被算成伤害异常。
+                    // 后半段 = 影子段, 与客户端 nHalf = nSeg/2 对齐。
                     if (j >= ret.numDamage / 2) {
-                        hitDmgMax *= 0.5;
+                        Integer shadowRatio = chr.getBuffedValue(BuffStat.SHADOWPARTNER);
+                        double shadowFactor = (shadowRatio != null && shadowRatio > 0)
+                                ? shadowRatio / 100.0
+                                : 0.5;
+                        hitDmgMax = (long) (hitDmgMax * shadowFactor);
                     }
                 }
 

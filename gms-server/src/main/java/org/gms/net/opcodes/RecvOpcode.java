@@ -215,6 +215,7 @@ public enum RecvOpcode implements Opcode {
     USERINFOEX_REQUEST(0x3716), // 客户端悬停其他玩家装备时请求完整属性（含戒5/戒6）
     EQUIP_VIEW_TOGGLE(0x3717), // 切换"是否允许其他玩家查看装备属性"开关
     CASH_SHOP_WINDOW_ACTION(0x3730), // 窗口化商城：客户端->服务器操作（拉目录/购买等）
+    CHAT_EMOTICON(0x3732), // 聊天表情包：客户端选中表情 -> 服务器（int 表情ID）
     ;
 
     private int code = -2;

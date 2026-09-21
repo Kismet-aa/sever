@@ -119,7 +119,14 @@ public enum BuffStat {
     DASH(0x10000000000000L, true), // correct (jump)
     MONSTER_RIDING(0x20000000000000L, true),
     SPEED_INFUSION(0x40000000000000L, true),
-    HOMING_BEACON(0x80000000000000L, true);
+    HOMING_BEACON(0x80000000000000L, true),
+
+    // ★ 暗影双刀(v95移植)新增位 —— 必须排在枚举最末尾.
+    //   客户端的 buff 位遍历表(sub_781D0E)按 bit 升序读, 且只覆盖 bit 0..81,
+    //   新位只能在两端同时追加为 bit 82/83(=第二段bit18/19), 不能插队.
+    //   注意: 位号不能照抄 v95(FinalCut=88/ThornsEffect=89), v95 的客户端表与 v83 不同.
+    THORNS_EFFECT(0x40000L, true),   // 全局bit82: 4341007 荆棘, (critRate<<8)+critDamage
+    FINAL_CUT(0x80000L, true);       // 全局bit83: 4341002 终极斩(预留位, 暂未使用)
 
     private final long i;
     private final boolean isFirst;

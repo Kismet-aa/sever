@@ -7929,6 +7929,15 @@ public class PacketCreator {
         return p;
     }
 
+    // 聊天表情包：广播某角色使用了一个表情（客户端 ChatEmoticon_HandleInbound 解析 LP 0x3733）
+    // 字段顺序与客户端解码严格一致：int 角色ID, int 表情ID
+    public static Packet chatEmoticon(int charId, int emoticonId) {
+        OutPacket p = OutPacket.create(SendOpcode.CHAT_EMOTICON);
+        p.writeInt(charId);
+        p.writeInt(emoticonId);
+        return p;
+    }
+
     // !lamp 预览落点（客户端 Lamp_HandlePreviewPacket 解析 LP 0x373F）
     public static Packet lampPreview(int id, int mapId, int x, int y) {
         OutPacket p = OutPacket.create(SendOpcode.LAMP_PREVIEW);

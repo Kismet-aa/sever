@@ -323,5 +323,6 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.DAMAGE_SKIN_PURCHASE, new DamageSkinPurchaseHandler());
         registerHandler(RecvOpcode.USERINFOEX_REQUEST, new UserInfoExRequestHandler());
         registerHandler(RecvOpcode.EQUIP_VIEW_TOGGLE, new EquipViewToggleHandler());
+        registerHandler(RecvOpcode.CHAT_EMOTICON, new ChatEmoticonHandler()); // 聊天表情包 (0x3732)
     }
 }

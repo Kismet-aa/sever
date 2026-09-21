@@ -55,6 +55,7 @@ import org.gms.constants.skills.Crusader;
 import org.gms.constants.skills.DarkKnight;
 import org.gms.constants.skills.DawnWarrior;
 import org.gms.constants.skills.DragonKnight;
+import org.gms.constants.skills.DualBlade;
 import org.gms.constants.skills.Evan;
 import org.gms.constants.skills.FPArchMage;
 import org.gms.constants.skills.FPMage;
@@ -650,7 +651,14 @@ public class StatEffect {
                     break;
                 case Hermit.SHADOW_PARTNER:
                 case NightWalker.SHADOW_PARTNER:
+                case DualBlade.MIRROR_IMAGE:   // 暗影双刀 镜像分身 4331002
                     statups.add(new Pair<>(BuffStat.SHADOWPARTNER, x));
+                    break;
+                case DualBlade.THORNS: // 暗影双刀 荆棘 4341007: (暴击率增量<<8) + 暴击伤害增量
+                    // 该位是 v95 移植新增: 客户端需同步在 sub_781D0E 末尾追加同一序号的位,
+                    // 否则 buff 包会整体错位. 位值 = BuffStat.THORNS_EFFECT(第二段bit24).
+                    statups.add(new Pair<>(BuffStat.THORNS_EFFECT,
+                            (ret.x << 8) + DataTool.getInt("criticaldamageMin", source, 0)));
                     break;
                 case ChiefBandit.MESO_GUARD:
                     statups.add(new Pair<>(BuffStat.MESOGUARD, x));
@@ -662,6 +670,9 @@ public class StatEffect {
                     statups.add(new Pair<>(BuffStat.SHADOW_CLAW, 0));
                     break;
                 // PIRATE
+                case DualBlade.TORNADO_SPIN: // 暗影双刀 龙卷风 4321000（Dash_Speed，无 jump）
+                    statups.add(new Pair<>(BuffStat.DASH2, ret.x));
+                    break;
                 case Pirate.DASH:
                 case ThunderBreaker.DASH:
                 case Beginner.SPACE_DASH:
@@ -682,6 +693,7 @@ public class StatEffect {
                     break;
                 // MULTIPLE
                 case Aran.POLEARM_BOOSTER:
+                case DualBlade.KATARA_BOOSTER: // 暗影双刀 双刀加速 4301002
                 case Fighter.AXE_BOOSTER:
                 case Fighter.SWORD_BOOSTER:
                 case Page.BW_BOOSTER:
@@ -717,6 +729,7 @@ public class StatEffect {
                 case Marksman.MAPLE_WARRIOR:
                 case NightLord.MAPLE_WARRIOR:
                 case Shadower.MAPLE_WARRIOR:
+                case DualBlade.MAPLE_WARRIOR_DB: // 暗影双刀 枫叶勇士 4341000
                 case Corsair.MAPLE_WARRIOR:
                 case Buccaneer.MAPLE_WARRIOR:
                 case Aran.MAPLE_WARRIOR:
@@ -1062,6 +1075,7 @@ public class StatEffect {
                 tosummon.addHP(1);
             }
         }
+
         if (isMagicDoor() && !FieldLimit.DOOR.check(applyto.getMap().getFieldLimit())) { // Magic Door
             int y = applyto.getFh();
             if (y == 0) {
@@ -1629,7 +1643,8 @@ public class StatEffect {
     }
 
     private boolean isShadowPartner() {
-        return skill && (sourceid == Hermit.SHADOW_PARTNER || sourceid == NightWalker.SHADOW_PARTNER);
+        return skill && (sourceid == Hermit.SHADOW_PARTNER || sourceid == NightWalker.SHADOW_PARTNER
+                || sourceid == DualBlade.MIRROR_IMAGE);   // 暗影双刀 镜像分身 4331002
     }
 
     private boolean isChakra() {
@@ -1718,6 +1733,7 @@ public class StatEffect {
             case Shadower.HEROS_WILL:
             case Buccaneer.PIRATES_RAGE:
             case Aran.HEROS_WILL:
+            case DualBlade.HEROS_WILL_DB:   // 暗影双刀 英雄之意志 4341008
                 return true;
 
             default:

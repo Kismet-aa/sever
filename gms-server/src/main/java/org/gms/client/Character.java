@@ -552,6 +552,15 @@ public class Character extends AbstractCharacterObject {
     private boolean dptActive = false;
     private final Map<Integer, DptPlayerStat> dptPlayerView = new LinkedHashMap<>();
     private final Map<Integer, DptSkillStat> dptSkillStats = new LinkedHashMap<>();
+    // 客户端上报的"本次攻击里影子(镜像分身/影分身)打了多少"(自定义包 0x3713 sub=6)。
+    // 客户端必须**先发上报包、再发攻击包** —— 同一 TCP 流按序处理, 攻击结算时才拿得到。
+    // 为什么要客户端报: 段值(含暴击 roll / 最终伤害 / 影子比例)是客户端算的, 服务端用
+    // ratio/(100+ratio) 反推只是近似 —— 例外技能、clamp 到 15 段、暴击编码都会让它偏。
+    private long dptReportedShadowDmg = 0L;
+    // ★ 是否收到过上报。必须和"值"分开: 客户端会明确上报"本次攻击没有影子"(值为 0) ——
+    //   例外技能(4331003/4321002/4341003..4341004)就是这种, 客户端不翻段。
+    //   只看 dmg > 0 会把"影子=0"误当成"客户端没上报", 服务端就会退回反推。
+    private boolean dptShadowReportValid = false;
     // ========== End DamageRank Tracker ==========
 
     private float mobExpRate = -1;
@@ -5774,6 +5783,26 @@ public class Character extends AbstractCharacterObject {
                 stat.jobId,
                 stat.totalDamage
         ));
+    }
+
+    // 客户端上报"本次攻击里影子打了多少"(自定义包 0x3713 sub=6)。
+    public void dptReportShadowDamage(boolean shadowValid, long dmg) {
+        // shadowValid=false: 客户端明确说"这一次攻击没有影子"(例外技能 / 没翻段) ——
+        // 同样是一条有效信息, 值为 0。
+        this.dptShadowReportValid = true;
+        this.dptReportedShadowDmg = (shadowValid && dmg > 0L) ? dmg : 0L;
+    }
+
+    // 取走并清空上报值。攻击结算(dealDamage)里调用一次, 用完即清, 不会串到下一次攻击。
+    // 返回 -1 表示"本次攻击客户端没有上报" -> 调用方退回服务端自己的反推。
+    public long dptConsumeReportedShadowDamage() {
+        if (!this.dptShadowReportValid) {
+            return -1L;
+        }
+        final long reported = this.dptReportedShadowDmg;
+        this.dptShadowReportValid = false;
+        this.dptReportedShadowDmg = 0L;
+        return reported;
     }
 
     public void dptOnDamage(int skillId, long dmg) {

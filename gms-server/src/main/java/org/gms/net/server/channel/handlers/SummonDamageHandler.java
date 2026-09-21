@@ -84,7 +84,15 @@ public final class SummonDamageHandler extends AbstractDealDamageHandler {
             return;
         }
         Skill summonSkill = SkillFactory.getSkill(summon.getSkill());
+        if (summonSkill == null) {
+            // summon-dmg-guard: 召唤技能在 Skill.wz 中没有条目，无法结算，直接丢弃
+            return;
+        }
         StatEffect summonEffect = summonSkill.getEffect(summon.getSkillLevel());
+        if (summonEffect == null) {
+            // summon-dmg-guard: 技能等级对应的 effect 缺失，直接丢弃
+            return;
+        }
         p.skip(4);
         List<SummonAttackEntry> allDamage = new ArrayList<>();
         byte direction = p.readByte();
@@ -104,6 +112,13 @@ public final class SummonDamageHandler extends AbstractDealDamageHandler {
 
         boolean magic = summonEffect.getWatk() == 0;
         int maxDmg = calcMaxDamage(summonEffect, player, magic);    // thanks Darter (YungMoozi) for reporting unchecked max dmg
+        if (maxDmg <= 0) {
+            // summon-dmg-guard: 召唤技能 WZ 未配置 watk/matk 时（如暗影双刀 4341006 分身），
+            // 上限会被算成 0，于是每一次伤害都触发反作弊并被钳成 0 —— 分身永远打不出伤害。
+            // 这里退化为"玩家自身单次伤害上限"兜底，既不误杀正常分身，也不放任无限伤害。
+            int watk = Math.max(player.getTotalWatk(), 14);
+            maxDmg = player.calculateMaxBaseDamage(watk, WeaponType.DAGGER_THIEVES);
+        }
         long dptAttackDamage = 0L;
         for (SummonAttackEntry attackEntry : allDamage) {
             int damage = attackEntry.getDamage();
