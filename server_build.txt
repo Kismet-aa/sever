@@ -44,68 +44,68 @@ dist/assets/loading.a5b0a7da.js           0.32 KiB / gzip: 0.24 KiB
 dist/assets/dashboard.6d7951bb.js         0.40 KiB / gzip: 0.20 KiB
 dist/assets/index.5cd9771c.js             0.23 KiB / gzip: 0.19 KiB
 dist/assets/index.69e3daa0.js             0.59 KiB / gzip: 0.41 KiB
+dist/assets/index.90860706.js             20.69 KiB / gzip: 4.61 KiB
 dist/assets/stringUtils.33cc3620.js       0.64 KiB / gzip: 0.38 KiB
 dist/assets/player.188e0340.js            0.29 KiB / gzip: 0.22 KiB
 dist/assets/index.d17e08be.js             12.12 KiB / gzip: 2.84 KiB
-dist/assets/index.90860706.js             20.69 KiB / gzip: 4.61 KiB
-dist/assets/command.bd1167ad.js           0.39 KiB / gzip: 0.20 KiB
-dist/assets/mapleStoryAPI.7ca30bdd.js     0.12 KiB / gzip: 0.13 KiB
 dist/assets/index.4f251b54.js             7.11 KiB / gzip: 2.21 KiB
+dist/assets/mapleStoryAPI.7ca30bdd.js     0.12 KiB / gzip: 0.13 KiB
+dist/assets/command.bd1167ad.js           0.39 KiB / gzip: 0.20 KiB
 dist/assets/index.ed33e563.js             13.36 KiB / gzip: 3.15 KiB
 dist/assets/cashShop.8271965a.js          1.48 KiB / gzip: 0.40 KiB
 dist/assets/index.7aee457d.js             10.46 KiB / gzip: 3.21 KiB
-dist/assets/index.bfa72b0b.js             7.54 KiB / gzip: 2.36 KiB
-dist/assets/drop.f0cac452.js              0.57 KiB / gzip: 0.22 KiB
-dist/assets/index.76f923c2.js             7.50 KiB / gzip: 2.28 KiB
 dist/assets/index.80d1117b.js             14.49 KiB / gzip: 4.04 KiB
-dist/assets/index.e22dae4a.js             5.79 KiB / gzip: 1.90 KiB
+dist/assets/drop.f0cac452.js              0.57 KiB / gzip: 0.22 KiB
+dist/assets/index.bfa72b0b.js             7.54 KiB / gzip: 2.36 KiB
+dist/assets/index.76f923c2.js             7.50 KiB / gzip: 2.28 KiB
 dist/assets/global.7353f633.js            7.07 KiB / gzip: 2.22 KiB
-dist/assets/index.f9f7cbf5.js             14.67 KiB / gzip: 4.12 KiB
+dist/assets/index.e22dae4a.js             5.79 KiB / gzip: 1.90 KiB
 dist/assets/dailyCheckin.6f5b6cc7.js      0.96 KiB / gzip: 0.31 KiB
 dist/assets/index.28636adc.js             19.74 KiB / gzip: 6.65 KiB
+dist/assets/index.f9f7cbf5.js             14.67 KiB / gzip: 4.12 KiB
 dist/assets/index.5beecadf.js             3.64 KiB / gzip: 1.23 KiB
 dist/assets/index.7a396075.js             19.53 KiB / gzip: 6.53 KiB
+dist/assets/index.749fce18.css            0.38 KiB / gzip: 0.17 KiB
 dist/assets/index.93c1e399.js             22.90 KiB / gzip: 5.75 KiB
+dist/assets/index.805114a6.css            0.54 KiB / gzip: 0.27 KiB
+dist/assets/index.80268c26.js             12.30 KiB / gzip: 3.95 KiB
+dist/assets/index.909007da.css            1.15 KiB / gzip: 0.49 KiB
+dist/assets/index.29e407fe.css            2.14 KiB / gzip: 0.50 KiB
+dist/assets/index.3a2dce7b.js             30.01 KiB / gzip: 6.58 KiB
+dist/assets/index.fd8888a1.css            1.18 KiB / gzip: 0.47 KiB
 dist/assets/index.c633a276.css            0.13 KiB / gzip: 0.13 KiB
 dist/assets/index.757d8103.css            3.31 KiB / gzip: 0.76 KiB
-dist/assets/index.80268c26.js             12.30 KiB / gzip: 3.95 KiB
-dist/assets/index.3a2dce7b.js             30.01 KiB / gzip: 6.58 KiB
-dist/assets/index.909007da.css            1.15 KiB / gzip: 0.49 KiB
-dist/assets/index.805114a6.css            0.54 KiB / gzip: 0.27 KiB
-dist/assets/index.4fb1dca6.css            0.11 KiB / gzip: 0.11 KiB
-dist/assets/index.78679ed6.css            1.84 KiB / gzip: 0.61 KiB
+dist/assets/index.e824ddb5.css            0.60 KiB / gzip: 0.24 KiB
 dist/assets/index.06b29232.css            1.49 KiB / gzip: 0.47 KiB
-dist/assets/index.61244a9c.css            0.74 KiB / gzip: 0.29 KiB
 dist/assets/index.2a593ec1.css            0.29 KiB / gzip: 0.16 KiB
-dist/assets/index.749fce18.css            0.38 KiB / gzip: 0.17 KiB
-dist/assets/index.fd8888a1.css            1.18 KiB / gzip: 0.47 KiB
-dist/assets/index.6d0fe7d1.css            0.43 KiB / gzip: 0.18 KiB
+dist/assets/index.61244a9c.css            0.74 KiB / gzip: 0.29 KiB
+dist/assets/index.8cd4a294.css            7.05 KiB / gzip: 1.61 KiB
 dist/assets/index.979fce58.css            1.49 KiB / gzip: 0.43 KiB
 dist/assets/index.a43915a0.css            3.78 KiB / gzip: 0.97 KiB
-dist/assets/index.0c3de1eb.css            4.10 KiB / gzip: 0.92 KiB
-dist/assets/index.e824ddb5.css            0.60 KiB / gzip: 0.24 KiB
-dist/assets/index.cab5c5f8.css            5.87 KiB / gzip: 1.14 KiB
-dist/assets/index.55e84744.css            0.07 KiB / gzip: 0.08 KiB
-dist/assets/global.adfaa856.css           0.29 KiB / gzip: 0.16 KiB
-dist/assets/index.4f11462f.css            87.92 KiB / gzip: 12.71 KiB
-dist/assets/index.8cd4a294.css            7.05 KiB / gzip: 1.61 KiB
-dist/assets/index.610e693f.css            7.64 KiB / gzip: 1.46 KiB
-dist/assets/index.0d7e9729.css            17.62 KiB / gzip: 1.90 KiB
-dist/assets/index.4e5f6228.css            6.13 KiB / gzip: 1.33 KiB
-dist/assets/index.6c37d9fc.css            4.17 KiB / gzip: 0.91 KiB
-dist/assets/index.29e407fe.css            2.14 KiB / gzip: 0.50 KiB
-dist/assets/index.ac5777b7.css            0.21 KiB / gzip: 0.14 KiB
-dist/assets/index.9ae077da.css            0.05 KiB / gzip: 0.07 KiB
-dist/assets/index.891d6dfc.css            0.63 KiB / gzip: 0.28 KiB
-dist/assets/index.338b4449.css            13.63 KiB / gzip: 1.63 KiB
-dist/assets/index.c7cd6179.css            11.74 KiB / gzip: 2.23 KiB
 dist/assets/index.fd9ab844.css            2.04 KiB / gzip: 0.65 KiB
+dist/assets/index.338b4449.css            13.63 KiB / gzip: 1.63 KiB
+dist/assets/index.0c3de1eb.css            4.10 KiB / gzip: 0.92 KiB
+dist/assets/index.2a1c99a8.css            0.71 KiB / gzip: 0.34 KiB
+dist/assets/global.adfaa856.css           0.29 KiB / gzip: 0.16 KiB
+dist/assets/index.55e84744.css            0.07 KiB / gzip: 0.08 KiB
+dist/assets/index.6d0fe7d1.css            0.43 KiB / gzip: 0.18 KiB
+dist/assets/index.891d6dfc.css            0.63 KiB / gzip: 0.28 KiB
+dist/assets/index.4fb1dca6.css            0.11 KiB / gzip: 0.11 KiB
+dist/assets/index.78679ed6.css            1.84 KiB / gzip: 0.61 KiB
+dist/assets/index.ac5777b7.css            0.21 KiB / gzip: 0.14 KiB
+dist/assets/index.6c37d9fc.css            4.17 KiB / gzip: 0.91 KiB
+dist/assets/index.4f11462f.css            87.92 KiB / gzip: 12.71 KiB
+dist/assets/index.9ae077da.css            0.05 KiB / gzip: 0.07 KiB
+dist/assets/index.cab5c5f8.css            5.87 KiB / gzip: 1.14 KiB
+dist/assets/index.610e693f.css            7.64 KiB / gzip: 1.46 KiB
+dist/assets/index.4e5f6228.css            6.13 KiB / gzip: 1.33 KiB
+dist/assets/index.0d7e9729.css            17.62 KiB / gzip: 1.90 KiB
+dist/assets/index.c7cd6179.css            11.74 KiB / gzip: 2.23 KiB
 dist/assets/index.e46faf27.css            14.91 KiB / gzip: 2.67 KiB
 dist/assets/index.051a59c6.css            16.79 KiB / gzip: 2.33 KiB
-dist/assets/index.d2d6d95f.css            20.97 KiB / gzip: 2.27 KiB
-dist/assets/index.2a1c99a8.css            0.71 KiB / gzip: 0.34 KiB
-dist/assets/default-layout.0dcf5750.css   31.47 KiB / gzip: 4.17 KiB
 dist/assets/index.3f3b1488.css            15.84 KiB / gzip: 2.43 KiB
+dist/assets/default-layout.0dcf5750.css   31.47 KiB / gzip: 4.17 KiB
+dist/assets/index.d2d6d95f.css            20.97 KiB / gzip: 2.27 KiB
 dist/assets/index.67f1aed6.css            72.03 KiB / gzip: 7.53 KiB
 dist/assets/vue.37c6e5fb.js               81.34 KiB / gzip: 29.44 KiB
 dist/assets/default-layout.70190ada.js    85.21 KiB / gzip: 31.51 KiB
@@ -131,251 +131,4 @@ dist/assets/logo.7c7bb3ab.png      -64%  86.04kb / tiny: 31.57kb
 [INFO] 
 [INFO] --- compiler:3.13.0:compile (compile) @ gms-server ---
 [INFO] Recompiling the module because of changed source code.
-[INFO] Compiling 1183 source files with javac [debug target 21] to target\classes
-[INFO] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/server/maps/MapleMap.java: 某些输入文件使用了未经检查或不安全的操作。
-[INFO] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/server/maps/MapleMap.java: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
-[INFO] 某些消息已经过简化; 请使用 -Xdiags:verbose 重新编译以获得完整输出
-[INFO] -------------------------------------------------------------
-[WARNING] COMPILATION WARNING : 
-[INFO] -------------------------------------------------------------
-[WARNING] 未与 -source 21 一起设置系统模块的位置
-  不设置系统模块的位置可能会导致类文件无法在 JDK 21 上运行
-    建议使用 --release 21 而不是 -source 21 -target 21，因为它会自动设置系统模块的位置
-[INFO] 1 warning
-[INFO] -------------------------------------------------------------
-[INFO] -------------------------------------------------------------
-[ERROR] COMPILATION ERROR : 
-[INFO] -------------------------------------------------------------
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/AccountService.java:[33,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/AccountService.java:[33,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/AccountService.java:[34,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/AccountService.java:[34,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[48,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[48,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[49,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[49,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[50,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[50,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[51,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[51,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[52,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[52,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[53,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[53,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[54,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[54,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[55,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[55,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[56,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[56,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[57,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[57,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[58,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[58,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[59,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[59,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[60,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[60,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[61,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[61,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[62,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[62,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[63,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[63,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[64,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[64,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[65,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[65,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[66,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[66,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[67,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[67,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[68,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[68,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NameChangeService.java:[24,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NameChangeService.java:[24,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NameChangeService.java:[25,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NameChangeService.java:[25,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NameChangeService.java:[26,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NameChangeService.java:[26,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/WorldTransferService.java:[27,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/WorldTransferService.java:[27,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/WorldTransferService.java:[28,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/WorldTransferService.java:[28,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[30,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[30,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[31,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[31,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[32,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[32,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[33,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[33,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/net/server/world/World.java:[117,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/net/server/world/World.java:[117,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NoteService.java:[16,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NoteService.java:[16,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NewYearCardService.java:[14,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NewYearCardService.java:[14,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/FamilyService.java:[21,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/FamilyService.java:[21,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/AutobanConfigService.java:[18,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/AutobanConfigService.java:[18,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/QuestService.java:[20,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/QuestService.java:[20,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/QuestService.java:[21,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/QuestService.java:[21,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/QuestService.java:[22,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/QuestService.java:[22,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/MtsService.java:[13,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/MtsService.java:[13,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/MtsService.java:[14,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/MtsService.java:[14,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/MonsterBookService.java:[12,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/MonsterBookService.java:[12,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ConfigService.java:[44,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ConfigService.java:[44,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ConfigService.java:[45,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ConfigService.java:[45,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/SetItemService.java:[6,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/SetItemService.java:[6,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ShopService.java:[25,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ShopService.java:[25,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ShopService.java:[26,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ShopService.java:[26,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/util/ExtendUtil.java:[10,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/util/ExtendUtil.java:[10,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/ServerApplication.java:[28,13] 找不到符号
-  符号:   变量 log
-  位置: 类 org.gms.ServerApplication
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/UserDetailsServiceImpl.java:[33,17] 找不到符号
-  符号:   方法 getWebadmin()
-  位置: 类型为org.gms.dao.entity.AccountsDO的变量 user
-[INFO] 100 errors 
-[INFO] -------------------------------------------------------------
-[INFO] ------------------------------------------------------------------------
-[INFO] Reactor Summary for BeiDou 1.0-SNAPSHOT:
-[INFO] 
-[INFO] BeiDou ............................................. SUCCESS [  0.002 s]
-[INFO] gms-server ......................................... FAILURE [01:08 min]
-[INFO] ------------------------------------------------------------------------
-[INFO] BUILD FAILURE
-[INFO] ------------------------------------------------------------------------
-[INFO] Total time:  01:09 min
-[INFO] Finished at: 2026-09-04T16:48:02+08:00
-[INFO] ------------------------------------------------------------------------
-[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile (compile) on project gms-server: Compilation failure: Compilation failure: 
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/AccountService.java:[33,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/AccountService.java:[33,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/AccountService.java:[34,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/AccountService.java:[34,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[48,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[48,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[49,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[49,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[50,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[50,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[51,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[51,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[52,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[52,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[53,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[53,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[54,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[54,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[55,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[55,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[56,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[56,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[57,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[57,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[58,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[58,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[59,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[59,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[60,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[60,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[61,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[61,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[62,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[62,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[63,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[63,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[64,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[64,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[65,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[65,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[66,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[66,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[67,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[67,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[68,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/CharacterService.java:[68,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NameChangeService.java:[24,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NameChangeService.java:[24,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NameChangeService.java:[25,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NameChangeService.java:[25,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NameChangeService.java:[26,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NameChangeService.java:[26,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/WorldTransferService.java:[27,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/WorldTransferService.java:[27,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/WorldTransferService.java:[28,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/WorldTransferService.java:[28,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[30,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[30,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[31,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[31,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[32,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[32,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[33,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/InventoryService.java:[33,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/net/server/world/World.java:[117,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/net/server/world/World.java:[117,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NoteService.java:[16,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NoteService.java:[16,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NewYearCardService.java:[14,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/NewYearCardService.java:[14,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/FamilyService.java:[21,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/FamilyService.java:[21,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/AutobanConfigService.java:[18,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/AutobanConfigService.java:[18,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/QuestService.java:[20,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/QuestService.java:[20,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/QuestService.java:[21,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/QuestService.java:[21,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/QuestService.java:[22,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/QuestService.java:[22,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/MtsService.java:[13,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/MtsService.java:[13,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/MtsService.java:[14,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/MtsService.java:[14,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/MonsterBookService.java:[12,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/MonsterBookService.java:[12,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ConfigService.java:[44,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ConfigService.java:[44,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ConfigService.java:[45,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ConfigService.java:[45,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/SetItemService.java:[6,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/SetItemService.java:[6,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ShopService.java:[25,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ShopService.java:[25,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ShopService.java:[26,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/ShopService.java:[26,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/util/ExtendUtil.java:[10,39] 程序包org.gms.dao.entity.table不存在
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/util/ExtendUtil.java:[10,1] 仅从类和接口静态导入
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/ServerApplication.java:[28,13] 找不到符号
-[ERROR]   符号:   变量 log
-[ERROR]   位置: 类 org.gms.ServerApplication
-[ERROR] /D:/beidou083/BeiDou-Server-master/gms-server/src/main/java/org/gms/service/UserDetailsServiceImpl.java:[33,17] 找不到符号
-[ERROR]   符号:   方法 getWebadmin()
-[ERROR]   位置: 类型为org.gms.dao.entity.AccountsDO的变量 user
-[ERROR] -> [Help 1]
-[ERROR] 
-[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
-[ERROR] Re-run Maven using the -X switch to enable full debug logging.
-[ERROR] 
-[ERROR] For more information about the errors and possible solutions, please read the following articles:
-[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
-[ERROR] 
-[ERROR] After correcting the problems, you can resume the build with the command
-[ERROR]   mvn <args> -rf :gms-server
-EXIT=1 
+[INFO] Compiling 1186 source files with javac [debug target 21] to target\classes

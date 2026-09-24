@@ -129,8 +129,15 @@ import java.util.Map;
  */
 public class StatEffect {
     private short watk, matk, wdef, mdef, acc, avoid, speed, jump;
+    // 荆棘(4341007) 的暴击真值 = (暴击率 << 8) + 暴击伤害 —— v95 语义
+    //   (095/kinoko-main Thief.java case THORNS: (x << 8) + criticaldamageMin)。
+    //   经自定义包 SendOpcode.THORNS_CRIT(0x371A) 下发给客户端插件注入暴击, **不经过 buff stat**。
+    private int critPack;
     private short hp, mp;
     private double hpR, mpR;
+    // ★[2026-09-22] 4310004 暗影抗性(被动) 的"最大HP增加%" —— Skill.wz level/<lv>/mhpR。
+    //   注意与下面的 mhpR(byte, 药水/道场恢复量语义)不是一回事, 故意分开存。
+    private int maxHpR;
     private short mhpRRate, mmpRRate, mobSkill, mobSkillLevel;
     private byte mhpR, mmpR;
     private short mpCon, hpCon;
@@ -244,6 +251,8 @@ public class StatEffect {
         ret.hpR = DataTool.getInt("hpR", source, 0) / 100.0;
         ret.mp = (short) DataTool.getInt("mp", source, 0);
         ret.mpR = DataTool.getInt("mpR", source, 0) / 100.0;
+        // 4310004 暗影抗性: 最大HP增加(%)。被动技能, 由 Character.reapplyLocalStats 读取。
+        ret.maxHpR = DataTool.getInt("mhpR", source, 0);
         ret.mpCon = (short) DataTool.getInt("mpCon", source, 0);
         ret.hpCon = (short) DataTool.getInt("hpCon", source, 0);
         int iprop = DataTool.getInt("prop", source, 100);
@@ -482,6 +491,11 @@ public class StatEffect {
         ret.x = x;
         ret.y = DataTool.getInt("y", source, 0);
 
+        // 荆棘 4341007 的暴击真值: v95 用的是 x / criticaldamageMin(不是 y)。
+        // 客户端侧的 buff stat 表达不了它(v83 客户端没有荆棘的 stat), 所以由 applyBuffEffect
+        // 通过自定义包 0x371A 单独发给施法者。
+        ret.critPack = (x << 8) + DataTool.getInt("criticaldamageMin", source, 0);
+
         ret.damage = DataTool.getIntConvert("damage", source, 100);
         ret.fixdamage = DataTool.getIntConvert("fixdamage", source, -1);
         ret.attackCount = DataTool.getIntConvert("attackCount", source, 1);
@@ -622,6 +636,7 @@ public class StatEffect {
                 case WindArcher.PUPPET:
                 case Outlaw.OCTOPUS:
                 case Corsair.WRATH_OF_THE_OCTOPI:
+                case DualBlade.MIRRORED_TARGET:   // 4341006 暗影双刀 傀儡召唤(v95: 拉仇恨的傀儡)
                     statups.add(new Pair<>(BuffStat.PUPPET, 1));
                     break;
                 case Bowmaster.CONCENTRATE:
@@ -654,11 +669,28 @@ public class StatEffect {
                 case DualBlade.MIRROR_IMAGE:   // 暗影双刀 镜像分身 4331002
                     statups.add(new Pair<>(BuffStat.SHADOWPARTNER, x));
                     break;
-                case DualBlade.THORNS: // 暗影双刀 荆棘 4341007: (暴击率增量<<8) + 暴击伤害增量
-                    // 该位是 v95 移植新增: 客户端需同步在 sub_781D0E 末尾追加同一序号的位,
-                    // 否则 buff 包会整体错位. 位值 = BuffStat.THORNS_EFFECT(第二段bit24).
-                    statups.add(new Pair<>(BuffStat.THORNS_EFFECT,
-                            (ret.x << 8) + DataTool.getInt("criticaldamageMin", source, 0)));
+                case DualBlade.THORNS: // 暗影双刀 荆棘 4341007: 暴击率/暴击伤害增量
+                    // ★★★ [2026-09-22 二次定案 —— 依据 v95 真源 + 实测日志]
+                    //   v95(kinoko) 的原始语义 —— 逐条抄自 095/kinoko-main(单一真源):
+                    //     · Thief.java case THORNS:
+                    //         thorns = (si.getValue(SkillStat.x, slv) << 8)
+                    //                + si.getValue(SkillStat.criticaldamageMin, slv);   // (cr << 8) + cd
+                    //         setTemporaryStat(CharacterTemporaryStat.ThornsEffect, ...)
+                    //       => 字段是 **x / criticaldamageMin**(不是 y); 我上一轮"订正成 ret.y"是错的, 已撤回。
+                    //          (客户端那份 Skill.wz 里没有 criticaldamageMin, 但服务端那份有 ——
+                    //           旧日志爆炸值 56876 = (222<<8)+44 即 x=222 / criticaldamageMin=44 的铁证)
+                    //     · CharacterTemporaryStat: `FinalCut(88), ThornsEffect(89)` —— 荆棘是**独立 stat**
+                    //     · CalcDamage.getCriticalRate():
+                    //         criticalRate += Math.max(sharpEyes >> 8, thornsEffect >> 8);
+                    //       => 与火眼金睛**取 max、不相加**; 低字节是暴击伤害(火眼金睛用 criticaldamageMax)。
+                    //
+                    //   ★ 该位在本客户端 = BERSERK_FURY(狂乱, 掩码 bit91): 出它的框, 并且**按狂乱
+                    //     的语义使用这个值** —— 发打包值(56876) => 伤害 x135; 发 1 => 用户实测伤害异常;
+                    //     发 0 => 18:58 日志实测: 图标在、伤害正常(69991~106754, 与不开时同量级)。
+                    //   => 结论: 荆棘**不借位**。这里只发 0(保留图标/倒计时), 不产生任何数值影响;
+                    //      特效没有就是没有(客户端 Skill.wz 里 4341007 没有特效帧, 真特效需插件侧播)。
+                    //      暴击真值走自定义包 0x371A(见 applyBuffEffect), 不依赖这个 stat。
+                    statups.add(new Pair<>(BuffStat.THORNS_EFFECT, 0));
                     break;
                 case ChiefBandit.MESO_GUARD:
                     statups.add(new Pair<>(BuffStat.MESOGUARD, x));
@@ -1067,6 +1099,13 @@ public class StatEffect {
         }
 
         if (summonMovementType != null && pos != null) {
+            // [2026-09-24] 4341006 傀儡召唤: only ONE may exist at a time -- casting
+            //   again dismisses the previous one.  The summons table is keyed by skill
+            //   id, so addSummon would overwrite the entry anyway, but the old summon
+            //   would linger on the map as a map object.  Drop it properly first.
+            if (sourceid == DualBlade.MIRRORED_TARGET) {
+                applyfrom.dropSummon(sourceid);
+            }
             final Summon tosummon = new Summon(applyfrom, sourceid, pos, summonMovementType);
             applyfrom.getMap().spawnSummon(tosummon);
             applyfrom.addSummon(sourceid, tosummon);
@@ -1074,6 +1113,48 @@ public class StatEffect {
             if (isBeholder()) {
                 tosummon.addHP(1);
             }
+
+            // [2026-09-24] v95 semantics, applied to every summon: the summon
+            //   carries its own expiry and Character's field tick drops it when that
+            //   passes (Summoned.expireTime + UserPool::removeSummoned).
+            //
+            //   getDuration() is this StatEffect's raw `duration`, which was read
+            //   from the skill's "time" field and scaled to ms.  A StatEffect is
+            //   built per (skillId, skillLevel), so this already follows the caster's
+            //   CURRENT skill level rather than a fixed number.
+            //
+            //   NOTE: deliberately not getBuffLocalDuration() -- that one collapses
+            //   to Integer.MAX_VALUE when use_buff_everlasting is on, which would
+            //   silently disable the expiry for every summon.
+            //
+            //   A non-positive duration means the skill declares no "time", in which
+            //   case the self-expiry stays off and the summon remains governed by its
+            //   buff (the pre-existing behaviour).
+            final int summonDuration = getDuration();
+            if (summonDuration > 0) {
+                tosummon.setExpireTime(Server.getInstance().getCurrentTime() + summonDuration);
+
+                // Backstop: an independent one-shot timer per summon, so removal does
+                // NOT depend on any shared tick still reaching this summon.  The
+                // condition re-reads the table, so a summon that was replaced in the
+                // meantime (same skill id) is not dropped by the older timer.
+                final Character owner = applyfrom;
+                final int summonKey = sourceid;
+                final Summon expected = tosummon;
+                TimerManager.getInstance().schedule(() -> {
+                    if (owner.getSummonByKey(summonKey) == expected) {
+                        System.out.println("[summon] expired skill=" + summonKey + " (timer)");
+                        owner.dropSummon(summonKey);
+                    }
+                }, summonDuration);
+            }
+            // [2026-09-24] diagnostic: how the summon's own expiry was decided.
+            //   "duration=-1" means the skill carries no "time"; "expire=0" means
+            //   the self-expiry was not armed at all.
+            System.out.println("[summon] created skill=" + sourceid
+                    + " duration=" + summonDuration
+                    + " now=" + Server.getInstance().getCurrentTime()
+                    + " expire=" + tosummon.getExpireTime());
         }
 
         if (isMagicDoor() && !FieldLimit.DOOR.check(applyto.getMap().getFieldLimit())) { // Magic Door
@@ -1303,6 +1384,19 @@ public class StatEffect {
     }
 
     private void applyBuffEffect(Character applyfrom, Character applyto, boolean primary) {
+        // 荆棘(4341007): 把暴击真值经自定义包 0x371A 单独发给施法者, 由客户端插件注入
+        //   CalcDamage 的暴击入口(值带 duration, 插件自己按时长过期 => 不需要额外的取消包)。
+        //   不走 buff stat 的原因见 SendOpcode.THORNS_CRIT / THORNS 分支处的注释。
+        if (skill && sourceid == DualBlade.THORNS) {
+            applyto.sendPacket(PacketCreator.thornsCrit(sourceid, critPack, getBuffLocalDuration()));
+        }
+
+        // 傀儡召唤(4341006): v95 语义 —— 放傀儡会把"镜像分身"顶掉
+        //   (095/kinoko-main Thief.java case MIRRORED_TARGET: user.resetTemporaryStat(ShadowPartner))
+        if (skill && sourceid == DualBlade.MIRRORED_TARGET) {
+            applyto.cancelBuffStats(BuffStat.SHADOWPARTNER);
+        }
+
         if (!isMonsterRiding() && !isCouponBuff() && !isMysticDoor() && !isHyperBody() && !isCombo()) {     // last mystic door already dispelled if it has been used before.
             applyto.cancelEffect(this, true, -1);
         }
@@ -1804,6 +1898,7 @@ public class StatEffect {
             case WindArcher.PUPPET:
             case Outlaw.OCTOPUS:
             case Corsair.WRATH_OF_THE_OCTOPI:
+            case DualBlade.MIRRORED_TARGET:   // 4341006 傀儡召唤: 原地不动(客户端摆位 -50px, 服务端用角色位置)
                 return SummonMovementType.STATIONARY;
             case Ranger.SILVER_HAWK:
             case Sniper.GOLDEN_EAGLE:
@@ -1881,6 +1976,11 @@ public class StatEffect {
 
     public double getMpRate() {
         return mpR;
+    }
+
+    /** 4310004 暗影抗性: 最大HP增加百分比(整数, 如 10 = +10%)。 */
+    public int getMaxHpR() {
+        return maxHpR;
     }
 
     public byte getHpR() {

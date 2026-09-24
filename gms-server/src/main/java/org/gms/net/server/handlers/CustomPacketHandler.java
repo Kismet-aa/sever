@@ -34,6 +34,10 @@ public class CustomPacketHandler implements PacketHandler {
     // 客户端上报"本次攻击里影子(镜像分身/影分身)打了多少" -> u8 有效标志 + u64
     // ★ 客户端必须先发这个包、再发攻击包: 同一 TCP 流按序处理, 攻击结算时才拿得到。
     private static final byte MIRROR_SHADOW_REPORT = 6;
+    // 战斗统计(左侧按钮): 7=开始(清空并计时) 8=停止(冻结保留) 9=拉取当前快照(不清空)
+    private static final byte BATTLE_STATS_START = 7;
+    private static final byte BATTLE_STATS_STOP = 8;
+    private static final byte BATTLE_STATS_REQUEST = 9;
 
     @Override
     public void handlePacket(InPacket p, Client c) {
@@ -56,6 +60,15 @@ public class CustomPacketHandler implements PacketHandler {
                         final boolean shadowValid = p.readByte() != 0;
                         chr.dptReportShadowDamage(shadowValid, p.readLong());
                     }
+                    return;
+                case BATTLE_STATS_START:
+                    chr.battleStatsStart();
+                    return;
+                case BATTLE_STATS_STOP:
+                    chr.battleStatsStop();
+                    return;
+                case BATTLE_STATS_REQUEST:
+                    chr.battleStatsRequest();
                     return;
                 default:
                     break;

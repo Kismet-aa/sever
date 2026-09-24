@@ -210,6 +210,11 @@ public class PacketCreator {
         p.writeInt(chr.getMapId()); // current map id
         p.writeByte(chr.getInitialSpawnPoint()); // spawnpoint
         p.writeInt(0);
+        // 暗影双刀标识 nSubJob：对齐 v95 的 CharacterStat.encode() 末尾
+        // (kinoko CharacterData.encode 的 DBChar.CHARACTER 块，nPlayTime 之后)。
+        // 必须与客户端 GW_CharacterStat::Decode 的对应改动同时生效 ——
+        // 否则客户端会把其后的好友上限/关联角色/金币等字段整体解析错位。
+        p.writeShort(chr.getSubJob());
     }
 
     // 向后兼容：角色选择界面等默认不含动漫皮肤覆盖
@@ -381,6 +386,48 @@ public class PacketCreator {
         p.writeLong(maxDamage);
         p.writeLong(minDamage);
         p.writeInt(count);
+        return p;
+    }
+
+    // 战斗统计 mini 面板快照: 0x3719  (levelExpRemain/kills/seconds 为 -1 表示无法估算)
+    public static Packet battleStats(boolean active, long elapsedSeconds, int killedMobs, long mesos,
+                                     long experience, long totalDamage, long levelExpRemain,
+                                     int estimateKills, int estimateSeconds) {
+        final OutPacket p = OutPacket.create(SendOpcode.BATTLE_STATS);
+        p.writeByte(active ? 1 : 0);
+        p.writeInt((int) Math.min(Integer.MAX_VALUE, Math.max(0L, elapsedSeconds)));
+        p.writeInt(killedMobs);
+        p.writeLong(mesos);
+        p.writeLong(experience);
+        p.writeLong(totalDamage);
+        p.writeLong(levelExpRemain);
+        p.writeInt(estimateKills);
+        p.writeInt(estimateSeconds);
+        return p;
+    }
+
+    // 猫头鹰之灵(4331003) 伤害奖励状态: 0x371B
+    //   v95 语义(095/kinoko-main AttackHandler.handleOwlSpirit):
+    //     一击必杀成功 => SuddenDeath = y(倍率%), SuddenDeath_Count = x(次数)
+    //   本服状态记在服务端(权威结算), 这条包供客户端显示侧对接; 倍率/次数为 0 = 失效。
+    public static Packet owlSpiritDeath(int skillId, int multPercent, int hits) {
+        final OutPacket p = OutPacket.create(SendOpcode.OWL_SPIRIT_DEATH);
+        p.writeInt(skillId);
+        p.writeShort(multPercent);
+        p.writeShort(hits);
+        return p;
+    }
+
+    // 荆棘(4341007) 暴击真值: 0x371A
+    //   v95 语义(095/kinoko-main Thief.java): thorns = (x << 8) + criticaldamageMin,
+    //   CalcDamage.getCriticalRate(): criticalRate += max(sharpEyes>>8, thorns>>8)。
+    //   本服客户端(v83)没有荆棘的 stat, 所以真值走这条自定义通道交给插件注入,
+    //   不经过 buff stat => 不会污染客户端任何 stat 的语义。
+    public static Packet thornsCrit(int skillId, int packed, int durationMs) {
+        final OutPacket p = OutPacket.create(SendOpcode.THORNS_CRIT);
+        p.writeInt(skillId);
+        p.writeShort(packed);
+        p.writeInt(durationMs);
         return p;
     }
 
@@ -1421,6 +1468,20 @@ public class PacketCreator {
         p.writeByte(summon.getMovementType().getValue()); // 0 = don't move, 1 = follow (4th mage summons?), 2/4 = only tele follow, 3 = bird follow
         p.writeBool(!summon.isPuppet()); // 0 and the summon can't attack - but puppets don't attack with 1 either ^.-
         p.writeBool(!animated);
+        // [2026-09-23] v95 Avatar 型召唤物: 包尾追加 bAvatarLook + AvatarLook。
+        //   客户端据此把该召唤物渲染成施法者的克隆体(内嵌 CAvatar), 而不是去
+        //   Skill.wz 取召唤动作帧。外观数据直接复用 addCharLook —— 它写出的字段
+        //   顺序与客户端 AvatarLook::Decode 逐字段一致:
+        //     gender/skin/face/(discarded bool)/hair, myEquip+0xFF,
+        //     maskedEquip+0xFF, cashWeapon, 3 x petID
+        //   未打补丁的客户端读到包尾多出的字节后会原样丢弃(它不读这部分),
+        //   所以新旧客户端可以共存。
+        if (summon.hasAvatarLook()) {
+            p.writeByte(1);
+            addCharLook(p, summon.getOwner(), false);
+        } else {
+            p.writeByte(0);
+        }
         return p;
     }
 
@@ -3076,8 +3137,15 @@ public class PacketCreator {
     public static Packet giveBuff(int buffid, int bufflength, List<Pair<BuffStat, Integer>> statups) {
         final OutPacket p = OutPacket.create(SendOpcode.GIVE_BUFF);
         boolean special = false;
-        writeLongMask(p, statups);
-        for (Pair<BuffStat, Integer> statup : statups) {
+        // ★ 2026-09-22 订正：记录顺序 = 客户端消费顺序 = 【客户端位号升序】。
+        //   客户端 CSecondaryStat::Decode(sub_781D0E) 是按位号升序逐位消费定长记录的
+        //   (每条 10 字节: short value + int id + int duration)；位号 >= 89 的位客户端【不消费】,
+        //   那些记录由客户端插件在解码末尾按同一顺序消费(否则同一包里后面的记录全部错位)。
+        //   所以这里必须按位号排序 —— 不能依赖 BuffStat 的声明顺序:
+        //   声明顺序只保证第二段(>=64)内部升序, 而 isFirst=true 那批(位 33..55)声明在后面, 会打乱。
+        final List<Pair<BuffStat, Integer>> ordered = sortByClientBit(statups);
+        writeLongMask(p, ordered);
+        for (Pair<BuffStat, Integer> statup : ordered) {
             if (statup.getLeft().equals(BuffStat.MONSTER_RIDING) || statup.getLeft().equals(BuffStat.HOMING_BEACON)) {
                 special = true;
             }
@@ -3087,7 +3155,7 @@ public class PacketCreator {
         }
         p.writeInt(0);
         p.writeByte(0);
-        p.writeInt(statups.get(0).getRight()); //Homing beacon ...
+        p.writeInt(ordered.get(0).getRight()); //Homing beacon ...
 
         if (special) {
             p.skip(3);
@@ -3269,7 +3337,8 @@ public class PacketCreator {
         OutPacket p = OutPacket.create(SendOpcode.GIVE_FOREIGN_BUFF);
         p.writeInt(chrId);
         writeLongMask(p, statups);
-        for (Pair<BuffStat, Integer> statup : statups) {
+        // 值也要按客户端位号升序写（客户端按位号升序逐个读 short）
+        for (Pair<BuffStat, Integer> statup : sortByClientBit(statups)) {
             p.writeShort(statup.getRight().shortValue());
         }
         p.writeInt(0);
@@ -3289,6 +3358,26 @@ public class PacketCreator {
         writeLongMaskFromList(p, statups);
         p.writeByte(1);//?
         return p;
+    }
+
+    /**
+     * 客户端掩码位号：第一段(isFirst) = log2(value)；第二段 = 64 + log2(value)。
+     * <p>客户端解码表(CSecondaryStat::Decode = sub_781D0E)只覆盖位号 0..88；
+     * &gt;= 89 的位客户端不消费，其记录由客户端插件在解码末尾处理（见 giveBuff 的注释）。
+     */
+    private static int clientBitOf(BuffStat stat) {
+        final int idx = 63 - Long.numberOfLeadingZeros(stat.getValue());
+        return stat.isFirst() ? idx : 64 + idx;
+    }
+
+    /** 按客户端位号升序复制一份（客户端消费记录的顺序就是这个顺序，见 giveBuff 注释）。 */
+    private static List<Pair<BuffStat, Integer>> sortByClientBit(List<Pair<BuffStat, Integer>> statups) {
+        if (statups == null || statups.size() <= 1) {
+            return statups;
+        }
+        final List<Pair<BuffStat, Integer>> copy = new ArrayList<>(statups);
+        copy.sort(Comparator.comparingInt((Pair<BuffStat, Integer> pr) -> clientBitOf(pr.getLeft())));
+        return copy;
     }
 
     private static void writeLongMask(final OutPacket p, List<Pair<BuffStat, Integer>> statups) {

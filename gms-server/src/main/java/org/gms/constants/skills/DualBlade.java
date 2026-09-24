@@ -32,6 +32,10 @@ public class DualBlade {
     public static final int KATARA_BOOSTER = 4301002;   // 双刀加速
 
     // 侠盗 2转 (431)
+    // ★[2026-09-22] 4310004 暗影抗性(被动): Skill.wz 的 level/<lv> 属性 =
+    //   mhpR(每级最大HP增加%, 1级=1 .. 20级=10) + asrR(异常状态抗性%) + terR(属性抗性%)
+    //   目前只实现 mhpR(最大HP增加), 抗性部分(服务端抗性减免)未实现。
+    public static final int SHADOW_RESISTANCE_DB = 4310004;  // 暗影抗性
     public static final int SLASH_STORM = 4311003;      // 旋风斩
 
     // 暗影双刀 3转 (432)

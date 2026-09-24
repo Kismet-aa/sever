@@ -21,6 +21,7 @@
 */
 package org.gms.net.server.channel.handlers;
 
+import org.gms.client.BuffStat;
 import org.gms.client.Character;
 import org.gms.client.Client;
 import org.gms.client.Skill;
@@ -29,6 +30,7 @@ import org.gms.config.GameConfig;
 import org.gms.constants.skills.Brawler;
 import org.gms.constants.skills.Corsair;
 import org.gms.constants.skills.DarkKnight;
+import org.gms.constants.skills.DualBlade;
 import org.gms.constants.skills.Hero;
 import org.gms.constants.skills.Paladin;
 import org.gms.constants.skills.Priest;
@@ -135,6 +137,16 @@ public final class SpecialMoveHandler extends AbstractPacketHandler {
             pos = new Point(p.readShort(), p.readShort());
         }
         if (chr.isAlive()) {
+            // [2026-09-24] 4341006 傀儡召唤: the puppet is the DETACHED clone of the
+            //   shadow partner, so it cannot exist without one.  Require the mirror
+            //   image (SHADOWPARTNER) buff here -- BEFORE applyTo -- so that when the
+            //   condition is not met nothing is consumed and no buff packet goes out.
+            if (skill.getId() == DualBlade.MIRRORED_TARGET
+                    && chr.getBuffEffect(BuffStat.SHADOWPARTNER) == null) {
+                chr.dropMessage(5, "需要先使用镜像分身。");
+                c.sendPacket(PacketCreator.enableActions());
+                return;
+            }
             if (skill.getId() != Priest.MYSTIC_DOOR) {
                 if (skill.getId() % 10000000 != 1005) {
                     skill.getEffect(skillLevel).applyTo(chr, pos);

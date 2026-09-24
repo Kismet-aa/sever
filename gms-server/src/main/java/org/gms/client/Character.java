@@ -501,6 +501,49 @@ public class Character extends AbstractCharacterObject {
     private int canWarpCounter = 0;     //counts how many times "inner warps" have been called.
     private byte extraHpRec = 0, extraMpRec = 0;
     private short extraRecInterval;
+
+    // ============================================================================================
+    // 猫头鹰之灵 4331003 (v95 OWL_SPIRIT) 的"伤害奖励"状态
+    //   v95(095/kinoko-main AttackHandler.handleOwlSpirit):
+    //     一击必杀成功 => setTemporaryStat(SuddenDeath = y, SuddenDeath_Count = x)
+    //     之后每次攻击 Count-1, 归零时两个状态一起清掉(没有时间限制, 只看次数)。
+    //   本服客户端没有 SuddenDeath 这个 stat, 所以状态记在服务端(权威), 并顺手通过
+    //   自定义包 0x371B 告知客户端(供显示侧以后对接)。
+    // ============================================================================================
+    private int owlSpiritDeathHits = 0;   // 剩余可享受伤害奖励的攻击次数
+    private int owlSpiritDeathMult = 0;   // 伤害倍率(百分数, 如 110 = ×1.1)
+
+    /** 猫头鹰一击必杀成功 -> 发放伤害奖励(y% 倍率, x 次)。 */
+    public void grantOwlSpiritDeathBonus(int hits, int multPercent) {
+        if (hits <= 0 || multPercent <= 0) {
+            return;
+        }
+        owlSpiritDeathHits = hits;
+        owlSpiritDeathMult = multPercent;
+        sendPacket(PacketCreator.owlSpiritDeath(DualBlade.OWL_SPIRIT, multPercent, hits));
+    }
+
+    /**
+     * 取一次伤害奖励倍率并消耗一次(v95: 每次攻击递减)。无奖励返回 0。
+     * 次数用尽时把状态清零并通知客户端(0 次 = 失效)。
+     */
+    public int consumeOwlSpiritDeathBonus() {
+        if (owlSpiritDeathHits <= 0 || owlSpiritDeathMult <= 0) {
+            return 0;
+        }
+        --owlSpiritDeathHits;
+        final int mult = owlSpiritDeathMult;
+        if (owlSpiritDeathHits <= 0) {
+            owlSpiritDeathHits = 0;
+            owlSpiritDeathMult = 0;
+            sendPacket(PacketCreator.owlSpiritDeath(DualBlade.OWL_SPIRIT, 0, 0));
+        }
+        return mult;
+    }
+
+    public boolean hasOwlSpiritDeathBonus() {
+        return owlSpiritDeathHits > 0 && owlSpiritDeathMult > 0;
+    }
     @Setter
     @Getter
     private int targetHpBarHash = 0;
@@ -562,6 +605,28 @@ public class Character extends AbstractCharacterObject {
     //   只看 dmg > 0 会把"影子=0"误当成"客户端没上报", 服务端就会退回反推。
     private boolean dptShadowReportValid = false;
     // ========== End DamageRank Tracker ==========
+    // ========== Battle Stats (战斗统计 mini 面板, 自定义包 0x3719) ==========
+    private static final int BS_KILL_WINDOW = 12;        // 采样窗口(批次数)
+    private static final long BS_BATCH_GAP_MS = 300L;    // 300ms 内的连续击杀算同一批
+    private static final long BS_PUSH_GAP_MS = 250L;     // 推送去重间隔
+    private boolean bsActive = false;
+    private long bsStartMs = 0L;
+    private long bsFrozenElapsedMs = 0L;
+    private long bsTotalDmg = 0L;
+    private int bsKilledMobs = 0;
+    private long bsMesos = 0L;
+    private long bsExp = 0L;
+    private long bsLastPushMs = 0L;
+    private final long[] bsPerKillExp = new long[BS_KILL_WINDOW];  // 每只怪经验(按批摊)
+    private final long[] bsPerKillMs = new long[BS_KILL_WINDOW];   // 每只耗时(按批摊)
+    private int bsSampleCursor = 0;
+    private int bsSampleCount = 0;
+    private long bsBatchStartMs = 0L;
+    private long bsBatchLastMs = 0L;
+    private long bsBatchStartExp = -1L;
+    private int bsBatchCount = 0;
+    private long bsPrevBatchEndMs = -1L;
+    private int bsStatsMapId = -1;
 
     private float mobExpRate = -1;
 
@@ -2866,6 +2931,38 @@ public class Character extends AbstractCharacterObject {
     public void buffExpireTask() {
         if (buffExpireTask == null) {
             buffExpireTask = TimerManager.getInstance().register(() -> {
+                // [2026-09-24] Summon expiry runs FIRST, under its own guard.
+                //
+                //   The buff section below dereferences buffEffects without a null
+                //   check (the "//rofl" line), so one NPE there aborts this whole
+                //   tick -- and that would silently disable every summon's expiry as
+                //   well, which is exactly the failure that was observed: the buff
+                //   icon vanishes (the client times it locally) while the server does
+                //   nothing at all.
+                //
+                //   v95 semantics: a summon may carry its own expiry, independent of
+                //   any buff (Summoned.expireTime + UserPool::removeSummoned).
+                try {
+                    List<Integer> expired = new ArrayList<>();
+                    chrLock.lock();
+                    try {
+                        long now = Server.getInstance().getCurrentTime();
+                        for (Entry<Integer, Summon> se : summons.entrySet()) {
+                            if (se.getValue().isExpired(now)) {
+                                expired.add(se.getKey());
+                            }
+                        }
+                    } finally {
+                        chrLock.unlock();
+                    }
+                    for (Integer summonId : expired) {
+                        System.out.println("[summon] expired skill=" + summonId);
+                        dropSummon(summonId);
+                    }
+                } catch (Throwable t) {
+                    System.out.println("[summon] expiry tick failed: " + t);
+                }
+
                 Set<Entry<Integer, Long>> es;
                 List<BuffStatValueHolder> toCancel = new ArrayList<>();
 
@@ -2877,7 +2974,18 @@ public class Character extends AbstractCharacterObject {
                     long curTime = Server.getInstance().getCurrentTime();
                     for (Entry<Integer, Long> bel : es) {
                         if (curTime >= bel.getValue()) {
-                            toCancel.add(buffEffects.get(bel.getKey()).entrySet().iterator().next().getValue());    //rofl
+                            // [2026-09-24] guard for the "//rofl" line: a sourceid can
+                            //   still be sitting in buffExpires after its entry in
+                            //   buffEffects has gone, and the NPE this used to throw
+                            //   aborted the whole tick -- so the buff's cancel packet
+                            //   never went out and the client's icon froze on its last
+                            //   second, with the summon left standing as well.
+                            Map<BuffStat, BuffStatValueHolder> holder = buffEffects.get(bel.getKey());
+                            if (holder != null && !holder.isEmpty()) {
+                                toCancel.add(holder.entrySet().iterator().next().getValue());
+                            } else {
+                                buffExpires.remove(bel.getKey());
+                            }
                         }
                     }
                 } finally {
@@ -3116,6 +3224,7 @@ public class Character extends AbstractCharacterObject {
                 leftover = nextExp - Integer.MAX_VALUE;
             }
             updateSingleStat(Stat.EXP, exp.addAndGet((int) total));
+            bsOnExpGain(total);
             totalExpGained += total;
             if (show) {
                 announceExpGain(gain, equip, party, inChat, white);
@@ -3244,6 +3353,7 @@ public class Character extends AbstractCharacterObject {
         }
 
         if (gain != 0) {
+            bsOnMesoGain(gain);
             updateSingleStat(Stat.MESO, (int) nextMeso, enableActions);
             if (show) {
                 sendPacket(PacketCreator.getShowMesoGain(gain, inChat));
@@ -5869,6 +5979,157 @@ public class Character extends AbstractCharacterObject {
     }
     // ========== End DamageRank Tracker Methods ==========
 
+    // ========== Battle Stats Methods ==========
+    private void bsResetRuntime() {
+        this.bsTotalDmg = 0L;
+        this.bsKilledMobs = 0;
+        this.bsMesos = 0L;
+        this.bsExp = 0L;
+        this.bsLastPushMs = 0L;
+        this.bsSampleCursor = 0;
+        this.bsSampleCount = 0;
+        java.util.Arrays.fill(this.bsPerKillExp, 0L);
+        java.util.Arrays.fill(this.bsPerKillMs, 0L);
+        this.bsBatchStartMs = 0L;
+        this.bsBatchLastMs = 0L;
+        this.bsBatchStartExp = -1L;
+        this.bsBatchCount = 0;
+        this.bsPrevBatchEndMs = -1L;
+        this.bsStatsMapId = getMapId();
+    }
+
+    // 结算一批击杀: 本批经验 / 本批只数 = 每只经验; (本批末杀 - 上批末杀) / 本批只数 = 每只耗时。
+    // 只在下一批首次击杀时结算 —— 那时本批经验已发放完毕, 差分拿得到。
+    private void bsFlushBatch() {
+        if (this.bsBatchCount <= 0) return;
+        final long gained = this.bsBatchStartExp >= 0L
+                ? Math.max(0L, (long) exp.get() - this.bsBatchStartExp) : 0L;
+        if (this.bsBatchStartExp >= 0L && gained > 0L) {
+            this.bsPerKillExp[this.bsSampleCursor] = gained / this.bsBatchCount;
+            this.bsPerKillMs[this.bsSampleCursor] = this.bsPrevBatchEndMs >= 0L
+                    ? Math.max(0L, this.bsBatchLastMs - this.bsPrevBatchEndMs) / this.bsBatchCount : 0L;
+            this.bsSampleCursor = (this.bsSampleCursor + 1) % BS_KILL_WINDOW;
+            if (this.bsSampleCount < BS_KILL_WINDOW) this.bsSampleCount++;
+        }
+        this.bsPrevBatchEndMs = this.bsBatchLastMs;
+        this.bsBatchCount = 0;
+        this.bsBatchStartExp = -1L;
+    }
+
+    private long bsAvgPerKillExp() {
+        long sum = 0L;
+        for (int i = 0; i < this.bsSampleCount; i++) sum += this.bsPerKillExp[i];
+        return this.bsSampleCount > 0 ? sum / this.bsSampleCount : 0L;
+    }
+
+    private long bsAvgPerKillMs() {
+        long sum = 0L;
+        for (int i = 0; i < this.bsSampleCount; i++) sum += this.bsPerKillMs[i];
+        return this.bsSampleCount > 0 ? sum / this.bsSampleCount : 0L;
+    }
+
+    private long bsElapsedSeconds() {
+        if (this.bsActive) return Math.max(0L, (System.currentTimeMillis() - this.bsStartMs) / 1000L);
+        return this.bsFrozenElapsedMs / 1000L;
+    }
+
+    // 距离升级还差多少经验; -1 = 已满级/无法估算。
+    private long bsRemainExp() {
+        if (this.level >= getMaxLevel()) return -1L;
+        return Math.max(0L, ExpTable.getExpNeededForLevel(this.level) - (long) exp.get());
+    }
+
+    private void bsPush(boolean force) {
+        final long now = System.currentTimeMillis();
+        if (!force && now - this.bsLastPushMs < BS_PUSH_GAP_MS) return;
+        this.bsLastPushMs = now;
+
+        final long remain = bsRemainExp();
+        final long perKillExp = bsAvgPerKillExp();
+        final long perKillMs = bsAvgPerKillMs();
+        int kills = -1;
+        int seconds = -1;
+        if (remain > 0L && perKillExp > 0L) {
+            kills = (int) Math.min(Integer.MAX_VALUE, (remain + perKillExp - 1L) / perKillExp);
+            if (perKillMs > 0L) {
+                seconds = (int) Math.min(Integer.MAX_VALUE, (long) kills * perKillMs / 1000L);
+            }
+        }
+        this.sendPacket(PacketCreator.battleStats(this.bsActive, bsElapsedSeconds(), this.bsKilledMobs,
+                this.bsMesos, this.bsExp, this.bsTotalDmg, remain, kills, seconds));
+    }
+
+    private void bsCheckMapChanged() {
+        final int mapId = getMapId();
+        if (mapId == this.bsStatsMapId) return;
+        this.bsStatsMapId = mapId;
+        this.bsSampleCursor = 0;
+        this.bsSampleCount = 0;
+        java.util.Arrays.fill(this.bsPerKillExp, 0L);
+        java.util.Arrays.fill(this.bsPerKillMs, 0L);
+        this.bsBatchCount = 0;
+        this.bsBatchStartExp = -1L;
+        this.bsPrevBatchEndMs = -1L;
+    }
+
+    /** 左侧按钮第 1 次点击: 清空并开始计时。 */
+    public void battleStatsStart() {
+        this.bsActive = true;
+        this.bsStartMs = System.currentTimeMillis();
+        this.bsFrozenElapsedMs = 0L;
+        bsResetRuntime();
+        bsPush(true);
+    }
+
+    /** 左侧按钮第 2 次点击 / 面板随伤害统计隐藏: 冻结保留(幂等)。 */
+    public void battleStatsStop() {
+        if (this.bsActive) {
+            bsFlushBatch();
+            this.bsFrozenElapsedMs = Math.max(0L, System.currentTimeMillis() - this.bsStartMs);
+            this.bsActive = false;
+        }
+        bsPush(true);
+    }
+
+    /** 打开面板时拉一次当前快照(不清空)。 */
+    public void battleStatsRequest() {
+        bsPush(true);
+    }
+
+    public void bsOnDamage(long dmg) {
+        if (!this.bsActive || dmg <= 0L) return;
+        this.bsTotalDmg = this.bsTotalDmg > Long.MAX_VALUE - dmg ? Long.MAX_VALUE : this.bsTotalDmg + dmg;
+        bsPush(false);
+    }
+
+    public void bsOnMesoGain(int amount) {
+        if (!this.bsActive || amount <= 0) return;
+        this.bsMesos += amount;
+        bsPush(false);
+    }
+
+    public void bsOnExpGain(long amount) {
+        if (!this.bsActive || amount <= 0L) return;
+        this.bsExp += amount;
+        bsPush(false);
+    }
+
+    public void bsOnMobKill() {
+        if (!this.bsActive) return;
+        bsCheckMapChanged();
+        final long now = System.currentTimeMillis();
+        if (this.bsBatchCount == 0 || now - this.bsBatchLastMs > BS_BATCH_GAP_MS) {
+            bsFlushBatch();
+            this.bsBatchStartMs = now;
+            this.bsBatchStartExp = exp.get();
+        }
+        this.bsBatchLastMs = now;
+        this.bsBatchCount++;
+        this.bsKilledMobs++;
+        bsPush(false);
+    }
+    // ========== End Battle Stats Methods ==========
+
     public final QuestStatus getQuestNAdd(final Quest quest) {
         synchronized (quests) {
             if (!quests.containsKey(quest.getId())) {
@@ -6021,6 +6282,37 @@ public class Character extends AbstractCharacterObject {
 
     public Summon getSummonByKey(int id) {
         return summons.get(id);
+    }
+
+    /**
+     * [2026-09-24] 4341006: drop one summon and tell every client about it.
+     * <p>
+     * Mirrors the removal block inside {@code deregisterBuffStats}.  v95 relies on
+     * the summon's own expireTime for this; here the PUPPET buff teardown is
+     * supposed to do it, but that chain never reaches the summon, so the puppet
+     * stayed on the map indefinitely.  StatEffect now schedules this explicitly
+     * on the buff's own duration.
+     */
+    public void dropSummon(int id) {
+        final Summon summon = summons.remove(id);
+        if (summon == null) {
+            return;
+        }
+        getMap().broadcastMessage(PacketCreator.removeSummon(summon, true), summon.getPosition());
+        getMap().removeMapObject(summon);
+        removeVisibleMapObject(summon);
+
+        // [2026-09-24] Puppet-type summons are kept alive ON THE CLIENT by their
+        //   buff: while PUPPET is still active the client ignores the removal, so
+        //   dropping the summon alone left it standing.  v95 ends both together
+        //   (the summon expires and its stat goes with it), so do the same here.
+        //
+        //   cancelEffectFromBuffStat funnels back into deregisterBuffStats, which
+        //   looks the summon up by id -- it is already out of the table by now, so
+        //   it will not send a second removal packet.
+        if (summon.isPuppet()) {
+            cancelEffectFromBuffStat(BuffStat.PUPPET);
+        }
     }
 
     public boolean isSummonsEmpty() {
@@ -7522,6 +7814,26 @@ public class Character extends AbstractCharacterObject {
             Integer hbmp = getBuffedValue(BuffStat.HYPERBODYMP);
             if (hbmp != null) {
                 localMaxMp += (int) ((hbmp.doubleValue() / 100) * localMaxMp);
+            }
+
+            // ★[2026-09-22] 4310004 暗影抗性(被动): 最大HP增加 mhpR%
+            //   Skill.wz 的 level/<lv>/mhpR: 1级=1% .. 20级=10%(实测数据)。
+            //   被动技能不会作为 buff 下发, 而客户端面板/血条用的最大HP 就是服务端下发的
+            //   clientMaxHp(=min(30000, 基础maxHp)), 所以这里既要算进有效最大HP(localMaxHp,
+            //   服务端钳制、队友血量显示), 也要同步 clientMaxHp, 否则玩家看不到增加。
+            //   每次重算都从 maxHp 重新推导, 保证技能等级变化/洗点时不会重复叠加。
+            {
+                Skill shadowResistance = SkillFactory.getSkill(DualBlade.SHADOW_RESISTANCE_DB);
+                int srHpBonus = 0;
+                int srLevel = getSkillLevel(shadowResistance);
+                if (srLevel > 0) {
+                    StatEffect srEffect = shadowResistance.getEffect(srLevel);
+                    if (srEffect != null && srEffect.getMaxHpR() > 0) {
+                        srHpBonus = maxHp * srEffect.getMaxHpR() / 100;
+                    }
+                }
+                localMaxHp += srHpBonus;
+                clientMaxHp = Math.min(30000, maxHp + srHpBonus);
             }
 
             localMaxHp = Math.min(30000, localMaxHp);

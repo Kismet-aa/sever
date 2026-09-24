@@ -26,8 +26,14 @@
 */
 
 status = -1;
-actionx = {"1stJob": false, "2ndjob": false, "3thJobI": false, "3thJobC": false};
+actionx = {"1stJob": false, "2ndjob": false, "3thJobI": false, "3thJobC": false, "DBadv": false};
 job = 410;
+
+// 暗影双刀转职链（subJob=1，与 Job.java 注释一致）：
+// 飞侠(400,20级)->见习刀客(430)->双刀客(431,30级)->双刀侠(432,55级)->血刀(433,70级)->暗影双刀(434,120级)
+dbJobChain = {400: [430, 20], 430: [431, 30], 431: [432, 55], 432: [433, 70], 433: [434, 120]};
+dbNextJob = 0;
+dbNextLevel = 0;
 
 spawnPnpc = false;
 spawnPnpcFee = 7000000;
@@ -48,6 +54,18 @@ function start() {
         if (cm.getJobId() == 0) {
             actionx["1stJob"] = true;
             cm.sendNext("Want to be a #rthief#k? There are some standards to meet. because we can't just accept EVERYONE in... #bYour level should be at least 10, with at least your " + cm.getFirstJobStatRequirement(jobType) + "#k. Let's see.");   // thanks Vcoc for noticing a need to state and check requirements on first job adv starting message
+        } else if (cm.getPlayer().getSubJob() == 1 && dbJobChain[cm.getJobId()] != undefined) {
+            // 暗影双刀（subJob=1）专用转职分支，必须放在普通飞侠 2ndJob 分支之前，
+            // 否则 400 级双刀会被普通 2 转分支抢走（普通飞侠 30 级转 410/421）。
+            actionx["DBadv"] = true;
+            dbNextJob = dbJobChain[cm.getJobId()][0];
+            dbNextLevel = dbJobChain[cm.getJobId()][1];
+            if (cm.getLevel() >= dbNextLevel) {
+                cm.sendNext("双刀的修行又到了新的关口…… #b#e" + dbNextLevel + " 级#n#k 的试炼你已经通过了。是否要晋升为 #r" + (dbNextJob == 430 ? "见习刀客" : dbNextJob == 431 ? "双刀客" : dbNextJob == 432 ? "双刀侠" : dbNextJob == 433 ? "血刀" : "暗影双刀") + "#k(" + dbNextJob + ")？");
+            } else {
+                cm.sendOk("继续修炼吧。达到 #b#e" + dbNextLevel + " 级#n#k 之后再回来，我会传授你双刀的下一重境界。");
+                cm.dispose();
+            }
         } else if (cm.getLevel() >= 30 && cm.getJobId() == 400) {
             actionx["2ndJob"] = true;
             if (cm.haveItem(4031012)) {
@@ -213,6 +231,19 @@ function action(mode, type, selection) {
             cm.sendNextPrev("I have also given you a little bit of #bSP#k. Open the #bSkill Menu#k located at the bottomleft corner. you'll be able to boost up the newer acquired 2nd level skills. A word of warning, though. You can't boost them up all at once. Some of the skills are only available after you have learned other skills. Make sure yo remember that.");
         } else if (status == 6) {
             cm.sendNextPrev((job == 410 ? "Assassin" : "Bandit") + " need to be strong. But remember that you can't abuse that power and use it on a weakling. Please use your enormous power the right way, because... for you to use that the right way, that is much harden than just getting stronger. Please find me after you have advanced much further. I'll be waiting for you.");
+        }
+    } else if (actionx["DBadv"]) {
+        if (status == 0) {
+            cm.sendYesNo("决定了？双刀之路一旦踏上便再无回头。");
+        } else if (status == 1) {
+            if (cm.getJobId() != dbNextJob) {
+                cm.changeJobById(dbNextJob);
+            }
+            cm.sendNext("从今往后，你便是影子中的利刃。等级提升后随时回来见我，双刀的每一重境界都在前方等着你。");
+        } else if (status == 2) {
+            cm.sendNextPrev("记得查看 #b技能#k 菜单，新的 SP 已经发放，可以修习本境界的双刀技能了。");
+        } else {
+            cm.dispose();
         }
     } else if (actionx["3thJobI"]) {
         if (status == 0) {

@@ -60,7 +60,6 @@ public enum BuffStat {
 
     HPREC(0x2000000L),
     MPREC(0x4000000L),
-    BERSERK_FURY(0x8000000L),
     DIVINE_BODY(0x10000000L),
     SPARK(0x20000000L),
     MAP_CHAIR(0x40000000L),
@@ -71,7 +70,6 @@ public enum BuffStat {
     MDEF(0x800000000L),
     ACC(0x1000000000L),
     AVOID(0x2000000000L),
-    HANDS(0x4000000000L),
     SPEED(0x8000000000L),
     JUMP(0x10000000000L),
     MAGIC_GUARD(0x20000000000L),
@@ -82,10 +80,6 @@ public enum BuffStat {
     HYPERBODYMP(0x400000000000L),
     INVINCIBLE(0x800000000000L),
     SOULARROW(0x1000000000000L),
-    STUN(0x2000000000000L),
-    POISON(0x4000000000000L),
-    SEAL(0x8000000000000L),
-    DARKNESS(0x10000000000000L),
     COMBO(0x20000000000000L),
     SUMMON(0x20000000000000L),
     WK_CHARGE(0x40000000000000L),
@@ -121,12 +115,27 @@ public enum BuffStat {
     SPEED_INFUSION(0x40000000000000L, true),
     HOMING_BEACON(0x80000000000000L, true),
 
-    // ★ 暗影双刀(v95移植)新增位 —— 必须排在枚举最末尾.
-    //   客户端的 buff 位遍历表(sub_781D0E)按 bit 升序读, 且只覆盖 bit 0..81,
-    //   新位只能在两端同时追加为 bit 82/83(=第二段bit18/19), 不能插队.
-    //   注意: 位号不能照抄 v95(FinalCut=88/ThornsEffect=89), v95 的客户端表与 v83 不同.
-    THORNS_EFFECT(0x40000L, true),   // 全局bit82: 4341007 荆棘, (critRate<<8)+critDamage
-    FINAL_CUT(0x80000L, true);       // 全局bit83: 4341002 终极斩(预留位, 暂未使用)
+    // ============================================================================================
+    // ★★ 【移植内容专用号段】—— 单一真源 = PortedBuffs.java（首次使用端口 buff 时自检位号）
+    //
+    //   为什么要号段: 客户端(CSecondaryStat::Decode = sub_781D0E)的掩码表只覆盖 bit 0..88
+    //   (73 个单 bit 常量 + 动态额外槽 82..88; 仅 bit7 不解码), bit 89..127 客户端【完全不认】。
+    //   所以 89..127 天然就是我们的专用号段: 客户端不解析 => 由插件侧的 PortedBuff 表在解码末尾
+    //   按位消费记录 + 建图标(SetTemporary) + 按掩码取消 —— 与客户端原生位表【零耦合】,
+    //   以后也不需要再做任何"选位分析"。
+    //
+    //   位从哪来(不再捡漏): 退役 6 个全库从未被引用的死条目, 收回它们的位作为号段初始容量 ——
+    //     BERSERK_FURY=91  HANDS=102  STUN=113  POISON=114  SEAL=115  DARKNESS=116
+    //     已分配: 91 = THORNS_EFFECT(荆棘), 102 = FINAL_CUT(终极斩); 113..116 留给后续移植 buff。
+    //   ★ 新增移植 buff 的做法: 在 PortedBuffs.java 表里取下一个空位 + 这里加一条(位号升序、放末尾),
+    //     插件 PortedBuff 表同步加一行即可。
+    //
+    //   排序要求(与插件"末尾消费"配合): 这些条目必须声明在枚举【最末尾】且位号升序,
+    //   这样服务端写记录时它们排在最后, 插件在解码函数末尾(0x7869D0)按同样顺序消费。
+    //   掩码写法: 号段都在第二段 => 值 = 1L << (位号 - 64), isFirst = false。
+    // ============================================================================================
+    THORNS_EFFECT(0x8000000L),    // 全局 bit91  第二段 bit27 = 4341007 荆棘, 值 = (暴击率 << 8) + 暴击伤害
+    FINAL_CUT(0x4000000000L);     // 全局 bit102 第二段 bit38 = 4341002 终极斩
 
     private final long i;
     private final boolean isFirst;

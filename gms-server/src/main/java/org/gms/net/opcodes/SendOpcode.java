@@ -360,6 +360,14 @@ public enum SendOpcode implements Opcode {
     UPDATE_HPMPAALERT(0x1000), // 更新HP/MP/EXP警报
     SET_EFFECT_INFO(0x1002), // 自定义：发送结构化套装数据
     DPT_TRACKER(0x3714), // DamageRank 伤害统计追踪器
+    BATTLE_STATS(0x3719), // 战斗统计 mini 面板快照(客户端 PacketDispatcher 解析)
+    OWL_SPIRIT_DEATH(0x371B), // 猫头鹰之灵(4331003) 伤害奖励状态: int skillId + short 倍率% + short 剩余次数
+                              //   0 倍率/0 次 = 失效(客户端插件据此清状态)。服务端才是权威结算方,
+                              //   这条包是给客户端显示侧对接用的。
+    THORNS_CRIT(0x371A), // 荆棘(4341007) 暴击真值: int skillId + short packed((暴击率<<8)|暴击伤害) + int durationMs
+                         //   客户端插件 kaentake PacketDispatcher 解析后用于暴击注入。
+                         //   ★ 故意不走 buff stat: v83 客户端没有"荆棘"对应的 stat, 借用别的位
+                         //     (如 BERSERK_FURY bit91) 会把那个 stat 的语义(伤害)一起带进来。
     WORLD_MAP_PLAYERS(0x178),//世界地图玩家列表
     DAILY_CHECKIN(0x17C), // 每日签到
     DAMAGE_SKIN_CATALOG(0x170), // 伤害皮肤目录

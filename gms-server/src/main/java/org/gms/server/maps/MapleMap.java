@@ -1431,6 +1431,8 @@ public class MapleMap {
             }
         } else {
             if (removeKilledMonsterObject(monster)) {
+                // 战斗统计: 击杀数 + 每只耗时/每只经验采样(最后一击者计入)
+                chr.bsOnMobKill();
                 try {
                     if (monster.getStats().getLevel() >= chr.getLevel() + 30 && !chr.isGM()) {
                         AutobanFactory.GENERAL.alert(chr, "因击杀超过自身30级的怪物[" + monster.getName() + "]被系统警告");

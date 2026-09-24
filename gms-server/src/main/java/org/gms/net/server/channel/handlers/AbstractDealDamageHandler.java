@@ -249,6 +249,28 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
             // 都映射成 BuffStat.SHADOWPARTNER, 且 value 存的就是技能数据的 x(=影子伤害比例)。
             // 下面记账时用得到, 这里先取一次。
             final boolean dptHasShadow = player.getBuffEffect(BuffStat.SHADOWPARTNER) != null;
+
+            // ========================================================================================
+            // 猫头鹰之灵 4331003 (v95 OWL_SPIRIT) —— 【每次攻击】结算一次的两件事:
+            //   ① 伤害奖励: 一击必杀成功后的 x 次攻击按 y% 结算(取一次并消耗一次, 归零即失效)
+            //   ② 一击必杀: 技能数据 prop% 概率; 命中非 Boss 时直接把怪打到剩 1 HP
+            //   ★ 原版(v95)是**客户端**掷骰后把 damage 报成"怪最大 HP", 服务端再据此判定 ——
+            //     这里改成**服务端掷骰**, 既不用改客户端, 也避免被报假伤害。
+            // ========================================================================================
+            final int owlDamageBonus = player.consumeOwlSpiritDeathBonus();
+            boolean owlInstantKill = false;
+            if (attack.skill == DualBlade.OWL_SPIRIT) {
+                final Skill owlSkill = SkillFactory.getSkill(DualBlade.OWL_SPIRIT);
+                final int owlLevel = (owlSkill != null) ? player.getSkillLevel(DualBlade.OWL_SPIRIT) : 0;
+                if (owlLevel > 0) {
+                    final StatEffect owlEffect = owlSkill.getEffect(owlLevel);
+                    if (owlEffect != null && owlEffect.makeChanceResult()) {     // prop% (30/31/…)
+                        owlInstantKill = true;
+                        player.grantOwlSpiritDeathBonus(owlEffect.getX(), owlEffect.getY());   // x=次数, y=倍率%
+                    }
+                }
+            }
+
             for (Integer oned : attack.allDamage.keySet()) {
                 final Monster monster = map.getMonsterByOid(oned);
                 if (monster != null) {
@@ -356,6 +378,11 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                         added = (int) ((long) totDamageToOneMonster * finalDamageBonus / (100 + finalDamageBonus));
                         String msg = I18nUtil.getMessage("Character.finalDamage.bonus", added, totDamageToOneMonster);
                         player.sendPacket(PacketCreator.earnTitleMessage(msg));
+                    }
+
+                    // 猫头鹰之灵伤害奖励(v95 SuddenDeath): 本次攻击按 y% 结算
+                    if (owlDamageBonus > 0 && totDamageToOneMonster > 0) {
+                        totDamageToOneMonster = (int) ((long) totDamageToOneMonster * owlDamageBonus / 100);
                     }
 
                     totDamage += totDamageToOneMonster;
@@ -590,6 +617,13 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                             }
                             damageMonsterWithSkill(player, map, monster, (int) (Math.floor(Math.random() * (HHDmg / 5) + HHDmg * .8)), attack.skill, 1777);
                         }
+                    } else if (attack.skill == DualBlade.OWL_SPIRIT && owlInstantKill && !monster.isBoss()) {
+                        // 猫头鹰之灵一击必杀(v95 语义: 真·打死)
+                        //   v95 是客户端掷骰成功 => 把 damage 报成"怪最大 HP" => 直接死亡;
+                        //   这里由服务端掷骰后自己按当前 HP 结算(等价, 且不依赖客户端)。
+                        //   该技能 mobCount=1, 所以一次攻击只对一只生效。
+                        damageMonsterWithSkill(player, map, monster, monster.getHp(), attack.skill, 1777);
+                        owlInstantKill = false;
                     } else if (attack.skill == Aran.COMBO_TEMPEST) {
                         if (!monster.isBoss()) {
                             damageMonsterWithSkill(player, map, monster, monster.getHp(), attack.skill, 0);
@@ -683,6 +717,8 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
             } else {
                 player.dptOnDamage(attack.skill, dptAttackDamage);
             }
+            // 战斗统计: 只按"本次攻击总量"记一次(影子已含在客户端上报的段值总量里)
+            player.bsOnDamage(dptAttackDamage);
             if (teleportBeforePosForDistanceCheck != null) {
                 player.consumeTeleportDistanceCheckContext();
             }
