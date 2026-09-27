@@ -47,8 +47,10 @@ public final class UserInfoExRequestHandler extends AbstractPacketHandler {
         // 被查看玩家的套装件数（无论是否允许查看属性，套装件数都应下发，用于套装面板展示）
         Map<Integer, Integer> setCounts = SetItemManager.getEquippedSetCounts(target);
 
-        // 默认允许。关闭时只回全 0 属性（隐藏 scrolls/potential），不隐藏装备本身
-        if (!target.isAllowViewEquip()) {
+        // [2026-09-27 修复] 双向开关：只有【请求者】与【被查看者】双方都开启，才能看到真实属性。
+        //   此前只校验被查看者 -> 自己关闭后仍能看到别人（与设计不符）。
+        //   任一关闭：回全 0 属性（保留装备列表/套装件数，与"被查看者关闭"的原表现一致）。
+        if (!chr.isAllowViewEquip() || !target.isAllowViewEquip()) {
             c.sendPacket(PacketCreator.userInfoExResult(charID, itemID, null, setCounts));
             return;
         }

@@ -1292,8 +1292,8 @@ public class Character extends AbstractCharacterObject {
             if (subJob != 1) {
                 subJob = 1;
             }
-        } else if (newJobId < 400 || newJobId >= 440 || newJobId % 1000 >= 100) {
-            // 离开双刀线（非飞侠系 400-439）：清掉双刀标记，防止普通职业误穿 katara
+        } else if (newJobId < 400 || newJobId >= 440) {
+            // 离开飞侠线（400-439 之外）才清标记，防止普通职业误穿 katara；400-439 必须保留（双刀 10 级转 400 后要继续走双刀链）
             if (subJob != 0) {
                 subJob = 0;
             }
