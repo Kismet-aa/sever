@@ -324,5 +324,6 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.USERINFOEX_REQUEST, new UserInfoExRequestHandler());
         registerHandler(RecvOpcode.EQUIP_VIEW_TOGGLE, new EquipViewToggleHandler());
         registerHandler(RecvOpcode.CHAT_EMOTICON, new ChatEmoticonHandler()); // 聊天表情包 (0x3732)
+        registerHandler(RecvOpcode.MONSTER_MAGNET, new MonsterMagnetHandler()); // 双刀地狱锁链拉怪 (0x3715)
     }
 }

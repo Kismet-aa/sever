@@ -414,6 +414,33 @@ public class CharacterService {
             }
         });
 
+        // ============================================================================================
+        // [2026-10-06] 暗影双刀"龙卷风冲刺"必需的一项: 4321000(冲刺状态技) 的学习等级。
+        //
+        //   为什么需要: v83 客户端的冲刺是从"我的冲刺技能号"启动的, 启动点 0x74C73A 是
+        //       DashingSkill = CUser::GetDashingSkill();                     // 插件里映射为 4321000
+        //       if (CSkillInfo::GetSkillLevel(charData, DashingSkill, 0) > 0)
+        //           CUserLocal::DoActiveSkill(DashingSkill, 0, 0);
+        //   也就是【必须学过这个技能】才会启动。而 4321000 不在技能窗列表里(只有 4321001),
+        //   数据库里也就没有它 —— 等级为 0 => 双击方向什么都不发生: 不位移、
+        //   冲刺层(special)取不到图、结束也没有刹停(stopEffect)。
+        //
+        //   v95 里这个技能的等级本来就跟随攻击技 4321001(它就是"冲刺状态"本身用的技能号),
+        //   这里按同一规则派生一份。只作用于运行期内存, 不写回数据库、不改动玩家存档。
+        //   客户端那边不需要任何补丁 —— 记录对上了, 原生链路就通了。
+        // ============================================================================================
+        org.gms.client.Skill dashingSkill = SkillFactory.getSkill(org.gms.constants.skills.DualBlade.TORNADO_SPIN);
+        org.gms.client.Skill tornadoAttack = SkillFactory.getSkill(org.gms.constants.skills.DualBlade.TORNADO_SPIN_ATTACK);
+        if (dashingSkill != null && tornadoAttack != null && !chr.getEditableSkills().containsKey(dashingSkill)) {
+            SkillEntry attackEntry = chr.getEditableSkills().get(tornadoAttack);
+            if (attackEntry != null && attackEntry.skillLevel > 0) {
+                chr.getEditableSkills().put(dashingSkill,
+                        new SkillEntry(attackEntry.skillLevel, attackEntry.masterLevel, -1));
+                log.info("[DashFix] charId={} 派生 4321000(冲刺状态技) lv={} master={} (跟随 4321001)",
+                        chr.getId(), attackEntry.skillLevel, attackEntry.masterLevel);
+            }
+        }
+
         QueryWrapper cdQueryWrapper = QueryWrapper.create().where(COOLDOWNS_D_O.CHARID.eq(cid));
         List<CooldownsDO> cooldownsDOList = cooldownsMapper.selectListByQuery(cdQueryWrapper);
         cooldownsDOList.forEach(cooldownsDO -> {

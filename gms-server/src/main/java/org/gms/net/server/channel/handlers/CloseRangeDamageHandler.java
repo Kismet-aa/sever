@@ -68,6 +68,7 @@ public final class CloseRangeDamageHandler extends AbstractDealDamageHandler {
 
         AttackInfo attack = parseDamage(p, chr, false, false);
 
+
         // ★ 暗影双刀 katara 校验(服务端兜底)。
         //   gms-95 客户端在释放 430-434 段技能前会检查副手 katara(1342xxxx, 盾牌槽 -10),
         //   没装备时客户端根本不会发动作包; 而本服客户端是 v83, 它的技能表里没有 430-434 段,

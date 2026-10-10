@@ -128,6 +128,14 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
 
     protected void applyAttack(AttackInfo attack, final Character player, int attackCount) {
         final MapleMap map = player.getMap();
+        // ★ [2026-09-28] 怪物炸弹(4341003) 的伤害不在攻击包里结算：
+        //   官方(v95/kinoko)是"弹体延迟爆炸"，服务端等弹体到点后再结算范围伤害
+        //   （见 GrenadeEffectHandler 的 MONSTER_BOMB 分支）。客户端本地弹体命中时
+        //   仍会发来一条普通近战攻击包，这里直接吞掉，避免"即时 + 延迟"双倍伤害。
+        if (attack.skill == 4341003) {
+            player.sendPacket(PacketCreator.enableActions());
+            return;
+        }
         if (map.isOwnershipRestricted(player)) {
             return;
         }
@@ -181,6 +189,34 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                 if (attack.numAttacked > mobCount) {
                     AutobanFactory.MOB_COUNT.autoban(player, "技能: " + attack.skill + "; Count: " + attack.numAttacked + " Max: " + attackEffect.getMobCount());
                     return;
+                }
+
+                // ====================================================================================
+                // [2026-10-10] 终极斩 4341002 —— 官方(v95 kinoko)语义, 见
+                //   SkillInfo.getHpCon() / AttackHandler.handleAttack() / handleFinalCut():
+                //     ① HP 消耗 = maxHp * (x * chargeMs / MAX_GAUGE) / 100
+                //        (x = 技能数据里蓄满时的百分比: lv1 20% → lv30 45%; MAX_GAUGE = 600ms)
+                //        HP 不够 => 官方直接丢掉整个攻击包(不出伤害), 这里同款处理。
+                //     ② 释放后发放限时伤害增益 = y * chargeMs / MAX_GAUGE (lv1 142 → lv30 200),
+                //        持续技能数据 time 秒(20 → 44), 只作用于 psdSkill 列表里的技能。
+                //   ★ chargeMs 就是包里的蓄力时长(parseDamage 白名单已含 4341002):
+                //     蓄力越久 -> 扣得越多、增益越高, 与官方一致。
+                // ====================================================================================
+                if (attack.skill == DualBlade.FINAL_CUT) {
+                    final int maxGaugeMs = 600;   // v95 SkillConstants.getMaxGaugeTime(4341002)
+                    final int percentage = attackEffect.getX() * attack.charge / maxGaugeMs;
+                    final int hpCon = (int) ((long) player.getCurrentMaxHp() * percentage / 100);
+                    if (player.getHp() <= hpCon) {
+                        player.sendPacket(PacketCreator.enableActions());
+                        return;
+                    }
+                    if (hpCon > 0) {
+                        player.safeAddHP(-hpCon);
+                    }
+                    final int value = attackEffect.getY() * attack.charge / maxGaugeMs;
+                    if (value > 0 && attackEffect.getDuration() > 0) {
+                        player.grantFinalCut(value, attackEffect.getDuration() * 1000);
+                    }
                 }
             }
             if (!player.isAlive()) {
@@ -388,6 +424,14 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                     totDamage += totDamageToOneMonster;
                     dptAttackDamage += totDamageToOneMonster;
                     monster.aggroMonsterDamage(player, totDamageToOneMonster);
+                    // [2026-09-29] 地狱锁链(4341005) 的拉怪【已从这里移走】。
+                    //   旧做法是服务端在命中结算里自己推断"该拉谁"（这里 + 下面的 chain-pull），
+                    //   与 v95 原版逻辑不符：原版是【客户端】算命中范围、决定每只怪拉不拉，
+                    //   再发一个专门的 magnet 包（v95 是 COutPacket(103)，见
+                    //   TryDoingMonsterMagnet 0x940570：Encode4(time)/Encode4(skillID)/
+                    //   Encode1(SLV)/Encode4(count)/{Encode4(mobID)+Encode1(drag)}/Encode1(moveAction)），
+                    //   服务端只按包里的标志执行。
+                    //   现在改由 MonsterMagnetHandler (RecvOpcode.MONSTER_MAGNET 0x3715) 处理。
                     //-------------------------------------------
                     if (player.getBuffedValue(BuffStat.PICKPOCKET) != null && (attack.skill == 0 || attack.skill == Rogue.DOUBLE_STAB || attack.skill == Bandit.SAVAGE_BLOW || attack.skill == ChiefBandit.ASSAULTER || attack.skill == ChiefBandit.BAND_OF_THIEVES || attack.skill == Shadower.ASSASSINATE || attack.skill == Shadower.TAUNT || attack.skill == Shadower.BOOMERANG_STEP)) {
                         Skill pickpocket = SkillFactory.getSkill(ChiefBandit.PICKPOCKET);
@@ -646,16 +690,10 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                         map.damageMonster(player, monster, totDamageToOneMonster);
                     }
 
-                    // chain-pull: 暗影双刀 地狱锁链 (4341005)
-                    // v83 客户端既没有 HookAndHit 处理器也没有 MonsterMagnet 处理器，
-                    // 无法自行构造 SPECIAL_MOVE(0x5B) 拉怪包；改由服务端在命中结算后
-                    // 对存活的非 Boss 怪物执行拉取，复用 Monster Magnet 同一套语义
-                    // (catchMonster 动画 + aggro 转移)，技能伤害本身不受影响。
-                    if (attack.skill == DualBlade.CHAINS_OF_HELL && monster.isAlive() && !monster.isBoss()) {
-                        map.broadcastMessage(player, PacketCreator.catchMonster(monster.getObjectId(), (byte) 1), false);
-                        monster.aggroMonsterDamage(player, 1);
-                        monster.aggroSwitchController(player, true);
-                    }
+                    // [2026-09-29] chain-pull: 暗影双刀 地狱锁链 (4341005) —— 同样【已移走】。
+                    //   原先在这里"命中就拉"，等于服务端替客户端做决定；
+                    //   现在完全按 v95：客户端发 MONSTER_MAGNET(0x3715) 报"拉哪几只"，
+                    //   由 MonsterMagnetHandler 执行（catchMonster + aggro + 拖到玩家身边）。
                     if (monster.isBuffed(MonsterStatus.WEAPON_REFLECT) && !attack.magic) {
                         for (MobSkillId msId : monster.getSkills()) {
                             if (msId.type() == MobSkillType.PHYSICAL_AND_MAGIC_COUNTER) {
@@ -804,7 +842,11 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
             }
         }
 
-        if (ret.skill == Evan.ICE_BREATH || ret.skill == Evan.FIRE_BREATH || ret.skill == FPArchMage.BIG_BANG || ret.skill == ILArchMage.BIG_BANG || ret.skill == Bishop.BIG_BANG || ret.skill == Gunslinger.GRENADE || ret.skill == Brawler.CORKSCREW_BLOW || ret.skill == ThunderBreaker.CORKSCREW_BLOW || ret.skill == NightWalker.POISON_BOMB) {
+        // [2026-10-10] 4341002 终极斩是蓄力(hold)技能: 客户端在发包时会先问 is_keydown_skill(),
+        //   答"是"就多写 4 字节蓄力时长(ms)。如果这里不读它, 后面所有字段整体前移 4 字节,
+        //   逐怪段的第一项 oid 会读成垃圾 -> 找不到怪 -> 有伤害数字但怪物不掉血。
+        //   官方 95(kinoko AttackHandler) 正是从这里拿 keyDown 去算 HP 消耗与增益。
+        if (ret.skill == Evan.ICE_BREATH || ret.skill == Evan.FIRE_BREATH || ret.skill == FPArchMage.BIG_BANG || ret.skill == ILArchMage.BIG_BANG || ret.skill == Bishop.BIG_BANG || ret.skill == Gunslinger.GRENADE || ret.skill == Brawler.CORKSCREW_BLOW || ret.skill == ThunderBreaker.CORKSCREW_BLOW || ret.skill == NightWalker.POISON_BOMB || ret.skill == DualBlade.FINAL_CUT) {
             ret.charge = p.readInt();
         } else {
             ret.charge = 0;

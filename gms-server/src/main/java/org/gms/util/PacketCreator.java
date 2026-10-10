@@ -431,6 +431,19 @@ public class PacketCreator {
         return p;
     }
 
+    // 终极斩(4341002) 限时伤害增益: 0x371C
+    //   v95 语义(095/kinoko-main AttackHandler.handleFinalCut):
+    //     finalCut = y * keyDown / getMaxGaugeTime(4341002=600ms); 时长 = 技能 time 字段(秒)
+    //   本服客户端(v83)没有 FinalCut 这个 stat, 所以状态记在服务端(权威结算),
+    //   这条包只把值/时长告诉客户端, 供显示侧以后对接。
+    public static Packet finalCutState(int skillId, int valuePercent, int durationMs) {
+        final OutPacket p = OutPacket.create(SendOpcode.FINAL_CUT_STATE);
+        p.writeInt(skillId);
+        p.writeShort(valuePercent);
+        p.writeInt(durationMs);
+        return p;
+    }
+
     private static void addCharEntry(OutPacket p, Character chr, boolean viewall) {
         addCharStats(p, chr);
         // 角色选择/查看全部角色时含动漫皮肤覆盖（DB 驱动：从 char_appearance 读取后写入帽槽），

@@ -365,6 +365,10 @@ public enum SendOpcode implements Opcode {
                               //   0 倍率/0 次 = 失效(客户端插件据此清状态)。服务端才是权威结算方,
                               //   这条包是给客户端显示侧对接用的。
     THORNS_CRIT(0x371A), // 荆棘(4341007) 暴击真值: int skillId + short packed((暴击率<<8)|暴击伤害) + int durationMs
+    FINAL_CUT_STATE(0x371C), // 终极斩(4341002) 限时伤害增益: int skillId + short 加成% + int 时长ms
+                              //   官方(v95)是 FinalCut 临时状态, 值 = y*蓄力/600, 持续 time 秒,
+                              //   只作用于技能数据 psdSkill 列表里的技能; 本服由服务端权威结算,
+                              //   这条包给客户端显示侧对接(0 值 = 失效)。
                          //   客户端插件 kaentake PacketDispatcher 解析后用于暴击注入。
                          //   ★ 故意不走 buff stat: v83 客户端没有"荆棘"对应的 stat, 借用别的位
                          //     (如 BERSERK_FURY bit91) 会把那个 stat 的语义(伤害)一起带进来。

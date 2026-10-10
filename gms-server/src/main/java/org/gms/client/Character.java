@@ -544,6 +544,63 @@ public class Character extends AbstractCharacterObject {
     public boolean hasOwlSpiritDeathBonus() {
         return owlSpiritDeathHits > 0 && owlSpiritDeathMult > 0;
     }
+
+    // ============================================================================================
+    // [2026-10-10] 终极斩 4341002 的限时伤害增益 (v95 CharacterTemporaryStat.FinalCut)
+    //   v95(095/kinoko-main AttackHandler.handleFinalCut):
+    //     finalCut = y * keyDown / getMaxGaugeTime(4341002=600); 时长 = 技能 time 字段(秒)
+    //   它只作用于 psdSkill 列表(DualBlade.isFinalCutBoostedSkill)里的技能。
+    //   本服客户端(v83)没有这个 stat => 状态记服务端(权威结算), 另发 0x371C 给显示侧。
+    // ============================================================================================
+    private int finalCutValue = 0;        // 加成%(如 200 = +200% 伤害)
+    private long finalCutExpireMs = 0;    // 到期时刻(System.currentTimeMillis)
+
+    /** 终极斩释放后发放限时伤害增益(官方: 值 y*蓄力/600, 时长 time 秒)。 */
+    public void grantFinalCut(int valuePercent, int durationMs) {
+        if (valuePercent <= 0 || durationMs <= 0) {
+            return;
+        }
+        finalCutValue = valuePercent;
+        finalCutExpireMs = System.currentTimeMillis() + durationMs;
+        // 状态包带"总加成"(永久 damR + 限时), 供客户端显示侧按同一比例放大数字。
+        sendPacket(PacketCreator.finalCutState(DualBlade.FINAL_CUT, getFinalCutTotalBonus(), durationMs));
+    }
+
+    /** 限时部分的当前值; 过期自动清掉并改发"永久"值(duration 0 = 不失效)。未激活返回 0。 */
+    public int getFinalCutValue() {
+        if (finalCutValue <= 0) {
+            return 0;
+        }
+        if (System.currentTimeMillis() >= finalCutExpireMs) {
+            finalCutValue = 0;
+            finalCutExpireMs = 0;
+            sendPacket(PacketCreator.finalCutState(DualBlade.FINAL_CUT, getFinalCutPsdDamageR(), 0));
+            return 0;
+        }
+        return finalCutValue;
+    }
+
+    /**
+     * 终极斩 4341002 的"永久"部分: 技能数据 damR(lv1 5% → lv30 25%), 随技能等级常驻,
+     * 只作用于 psdSkill 列表里的技能(官方 v95 PassiveSkillData 语义)。没学/等级 0 返回 0。
+     */
+    public int getFinalCutPsdDamageR() {
+        final int level = getSkillLevel(DualBlade.FINAL_CUT);
+        if (level <= 0) {
+            return 0;
+        }
+        final Skill skill = SkillFactory.getSkill(DualBlade.FINAL_CUT);
+        if (skill == null) {
+            return 0;
+        }
+        final StatEffect effect = skill.getEffect(level);
+        return (effect != null) ? effect.getDamR() : 0;
+    }
+
+    /** 终极斩加成合计%(永久 damR + 限时), 供攻击结算与客户端显示使用。 */
+    public int getFinalCutTotalBonus() {
+        return getFinalCutPsdDamageR() + getFinalCutValue();
+    }
     @Setter
     @Getter
     private int targetHpBarHash = 0;

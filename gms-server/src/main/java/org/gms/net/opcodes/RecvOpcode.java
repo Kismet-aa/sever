@@ -216,6 +216,14 @@ public enum RecvOpcode implements Opcode {
     EQUIP_VIEW_TOGGLE(0x3717), // 切换"是否允许其他玩家查看装备属性"开关
     CASH_SHOP_WINDOW_ACTION(0x3730), // 窗口化商城：客户端->服务器操作（拉目录/购买等）
     CHAT_EMOTICON(0x3732), // 聊天表情包：客户端选中表情 -> 服务器（int 表情ID）
+    // 地狱锁链 4341005 拉怪包（客户端自己算命中怪 + 是否拖拽，服务端只按标志执行）。
+    // 包体与 v95 官方的 MonsterMagnet(0x67) 逐字段同形，只换了 opcode：
+    //   int time + int skillId + byte skillLevel + int count +
+    //   { int mobOid + byte drag } * count + byte moveAction
+    // 选 0x3715 的原因：RecvOpcode 已占 0x3713/0x3716/0x3717/0x3730/0x3732，
+    // SendOpcode 已占 0x3714/0x3716/0x3718/0x3719/0x371A/0x371B/0x3731/0x3733，
+    // 0x3715 双向都空闲。
+    MONSTER_MAGNET(0x3715), // 双刀地狱锁链：客户端上报"这几只怪被拉向玩家"
     ;
 
     private int code = -2;

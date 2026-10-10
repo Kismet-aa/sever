@@ -77,4 +77,27 @@ public class DualBlade {
     public static final int MIRRORED_TARGET = 4341006;  // 召唤镜像
     public static final int BLADE_MASTERY = 4341007;    // 434 职业"双刀奥义"(与 THORNS 同 ID)
     public static final int HEROS_WILL_DB = 4341008;    // 英雄之意志
+
+    // ============================================================================================
+    // [2026-10-10] 终极斩 4341002 的 psdSkill 列表 —— 官方叫"部分攻击技能"。
+    //   Skill.wz/434.img.xml 里 4341002 顶层有 psd=1 + psdSkill 目录, 列出的就是这些技能:
+    //     4311002 致命一击 / 4311003 双刀风暴 / 4321001 旋风攻击 / 4331000 血雨腥风 /
+    //     4331004 上位刺击 / 4331005 地狱锁链前段
+    //   它们享受 4341002 的两份加成(v95 语义):
+     //     ① 永久: 每级 damR(5%→25%)     —— 本类暂未接线(见 AbstractDealDamageHandler 注释)
+    //     ② 限时: 释放终极斩后 y*蓄力/600 (142→200), 持续 time 秒(20→44)
+    // ============================================================================================
+    private static final int[] FINAL_CUT_BOOSTED_SKILLS = {
+            4311002, 4311003, 4321001, 4331000, 4331004, 4331005,
+    };
+
+    /** 该技能是否享受终极斩 4341002 的伤害加成(psdSkill 列表成员)。 */
+    public static boolean isFinalCutBoostedSkill(int skillId) {
+        for (int id : FINAL_CUT_BOOSTED_SKILLS) {
+            if (id == skillId) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

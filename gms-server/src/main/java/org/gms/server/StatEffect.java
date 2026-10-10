@@ -133,6 +133,11 @@ public class StatEffect {
     //   (095/kinoko-main Thief.java case THORNS: (x << 8) + criticaldamageMin)。
     //   经自定义包 SendOpcode.THORNS_CRIT(0x371A) 下发给客户端插件注入暴击, **不经过 buff stat**。
     private int critPack;
+    // [2026-10-10] 终极斩 4341002 的"永久"部分: 技能数据 damR (lv1 5% → lv30 25%)。
+    //   官方(v95 kinoko PassiveSkillData.addPassiveSkillData)对有 psdSkill 列表的技能,
+    //   把 damR 按列表逐个累加(AdditionPsd.dipR) —— 即只有"部分攻击技能"吃这份加成,
+    //   列表见 DualBlade.isFinalCutBoostedSkill()。
+    private int damR;
     private short hp, mp;
     private double hpR, mpR;
     // ★[2026-09-22] 4310004 暗影抗性(被动) 的"最大HP增加%" —— Skill.wz level/<lv>/mhpR。
@@ -495,6 +500,7 @@ public class StatEffect {
         // 客户端侧的 buff stat 表达不了它(v83 客户端没有荆棘的 stat), 所以由 applyBuffEffect
         // 通过自定义包 0x371A 单独发给施法者。
         ret.critPack = (x << 8) + DataTool.getInt("criticaldamageMin", source, 0);
+        ret.damR = DataTool.getInt("damR", source, 0);
 
         ret.damage = DataTool.getIntConvert("damage", source, 100);
         ret.fixdamage = DataTool.getIntConvert("fixdamage", source, -1);
@@ -692,6 +698,14 @@ public class StatEffect {
                     //      暴击真值走自定义包 0x371A(见 applyBuffEffect), 不依赖这个 stat。
                     statups.add(new Pair<>(BuffStat.THORNS_EFFECT, 0));
                     break;
+                case DualBlade.FLASHBANG: // [2026-09-28] 暗影双刀 闪光弹 4321002
+                    // 官方(v95 kinoko Thief.java case FLASHBANG)给怪上 Blind。
+                    // 客户端侧 4321002 走"近战动作 + CGrenade 弹体"，命中结算仍是普通攻击包，
+                    // 所以效果也挂在同一份 monsterStatus 上，由 AbstractDealDamageHandler
+                    // 里通用的 attackEffect.getMonsterStati() -> applyStatus 生效。
+                    // (4321002 同时被列在影子分身例外表里，不翻段)
+                    monsterStatus.put(MonsterStatus.BLIND, 1);
+                    break;
                 case ChiefBandit.MESO_GUARD:
                     statups.add(new Pair<>(BuffStat.MESOGUARD, x));
                     break;
@@ -702,8 +716,14 @@ public class StatEffect {
                     statups.add(new Pair<>(BuffStat.SHADOW_CLAW, 0));
                     break;
                 // PIRATE
-                case DualBlade.TORNADO_SPIN: // 暗影双刀 龙卷风 4321000（Dash_Speed，无 jump）
+                case DualBlade.TORNADO_SPIN: // 暗影双刀 龙卷风 4321000
+                    // [2026-10-06] 原先只发 DASH2。客户端 CUser::Update 里"每帧位移 + 建冲刺层"
+                    //   那一段的判据要的是 DASH 位 —— 少了它: 不位移, special/stopEffect 永远不被取用
+                    //   (日志佐证: 客户端从没查过 4321000 的等级 => 那段代码根本没跑)。
+                    //   原生 Pirate.DASH 就是 DASH2(speed) + DASH(jump) 两条, 这里对齐。
+                    //   ret.y 本技能为 0, 用 1 保证该位有实际值。
                     statups.add(new Pair<>(BuffStat.DASH2, ret.x));
+                    statups.add(new Pair<>(BuffStat.DASH, ret.y != 0 ? ret.y : 1));
                     break;
                 case Pirate.DASH:
                 case ThunderBreaker.DASH:
@@ -1850,7 +1870,7 @@ public class StatEffect {
     }
 
     private boolean isDash() {
-        return skill && (sourceid == Pirate.DASH || sourceid == ThunderBreaker.DASH || sourceid == Beginner.SPACE_DASH || sourceid == Noblesse.SPACE_DASH);
+        return skill && (sourceid == Pirate.DASH || sourceid == ThunderBreaker.DASH || sourceid == Beginner.SPACE_DASH || sourceid == Noblesse.SPACE_DASH || sourceid == DualBlade.TORNADO_SPIN);
     }
 
     private boolean isSkillMorph() {
@@ -1997,6 +2017,11 @@ public class StatEffect {
 
     public short getMpRRate() {
         return mmpRRate;
+    }
+
+    /** 终极斩 4341002 的永久伤害加成%(只作用于 psdSkill 列表里的技能)。 */
+    public int getDamR() {
+        return damR;
     }
 
     public short getHpCon() {
